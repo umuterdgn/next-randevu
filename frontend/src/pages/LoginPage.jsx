@@ -37,9 +37,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen grid place-items-center bg-linear-to-b from-slate-100 to-slate-50 p-4">
+    <div className="min-h-screen grid place-items-center bg-gradient-to-b from-slate-100 to-slate-50 dark:from-[#0B0C10] dark:to-[#11131A] p-4 transition-colors">
       <form
-        className="card w-full max-w-md space-y-5 p-8 shadow-xl shadow-slate-200/50"
+        className="card w-full max-w-md space-y-5 p-8 shadow-xl shadow-slate-200/50 dark:shadow-none"
         onSubmit={async (e) => {
           e.preventDefault();
           setLoading(true);
@@ -54,15 +54,15 @@ export default function LoginPage() {
         }}
       >
         <div className="text-center mb-4">
-          <h2 className="text-3xl font-bold tracking-tight text-slate-800">Hoş Geldiniz</h2>
-          <p className="mt-2 text-sm text-slate-500">Yönetim paneline erişmek için giriş yapın.</p>
+          <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Hoş Geldiniz</h2>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Yönetim paneline erişmek için giriş yapın.</p>
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">E-posta</label>
+          <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">E-posta</label>
           <input className="input w-full" type="email" autoComplete="email" placeholder="ornek@sirket.com" value={email} required onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">Şifre</label>
+          <label className="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-300">Şifre</label>
           <input className="input w-full" placeholder="••••••••" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <div className="text-right">

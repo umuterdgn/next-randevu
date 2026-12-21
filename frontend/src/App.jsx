@@ -3,6 +3,12 @@ import { Toaster } from "react-hot-toast";
 
 // Sayfaları Import Ediyoruz
 import LandingPage from "./pages/LandingPage";
+import AboutPage from "./pages/AboutPage";
+import PricingPage from "./pages/PricingPage";
+import ContactPage from "./pages/ContactPage";
+import FaqPage from "./pages/FaqPage";
+import ContentListingPage from "./pages/ContentListingPage";
+import ArticleDetailPage from "./pages/ArticleDetailPage";
 import ApplyPage from "./pages/ApplyPage";
 import LoginPage from "./pages/LoginPage";
 import OwnerPage from "./pages/OwnerPage";
@@ -28,8 +34,24 @@ export default function App() {
   return (
     <BranchProvider>
       <Routes>
-        {/* Herkese Açık Sayfalar */}
+        {/* Herkese Açık Çok Sayfalı Web Sitesi */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/hakkimizda" element={<AboutPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/paketler" element={<PricingPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/iletisim" element={<ContactPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/sss" element={<FaqPage />} />
+        <Route path="/faq" element={<FaqPage />} />
+        <Route path="/haberler" element={<ContentListingPage type="news" />} />
+        <Route path="/news" element={<ContentListingPage type="news" />} />
+        <Route path="/haberler/:slug" element={<ArticleDetailPage type="news" />} />
+        <Route path="/news/:slug" element={<ArticleDetailPage type="news" />} />
+        <Route path="/blog" element={<ContentListingPage type="blog" />} />
+        <Route path="/blog/:slug" element={<ArticleDetailPage type="blog" />} />
+
+        {/* Auth & Public Utility Routes */}
         <Route path="/apply" element={
           <ApplyProtected>
             <ApplyPage />

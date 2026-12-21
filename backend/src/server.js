@@ -22,7 +22,7 @@ const bootstrap = async () => {
   const ownerEmail = process.env.SAAS_OWNER_EMAIL || "owner@saas.com";
   const existing = await User.findOne({ email: ownerEmail });
   if (!existing) {
-    const hashedPassword = await bcrypt.hash(process.env.SAAS_OWNER_PASSWORD || "Owner123!", 10);
+    const hashedPassword = await bcrypt.hash(process.env.SAAS_OWNER_PASSWORD || "owner123!", 10);
     await User.create({
       business_id: "saas_root",
       name: "SaaS Owner",

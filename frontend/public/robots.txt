@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /owner
+Disallow: /business
+Disallow: /staff
+Disallow: /agent
+Disallow: /apply
+Disallow: /auth/sso
+
+Sitemap: https://www.tamvaktinde.com.tr/sitemap.xml

@@ -1,0 +1,31 @@
+# Tam Vaktinde — AI Appointment & Business Operations Platform
+
+> Tam Vaktinde (https://www.tamvaktinde.com.tr) is a multilingual (Turkish, English, German, Russian, Arabic) SaaS platform providing 24/7 WhatsApp AI appointment booking, automated Google Meet links, customer ledger/finance management, loyalty rewards, and enterprise multi-branch control.
+
+## Core Pages
+- Home: https://www.tamvaktinde.com.tr/
+- About Us: https://www.tamvaktinde.com.tr/hakkimizda
+- Pricing & Packages: https://www.tamvaktinde.com.tr/paketler
+- FAQ: https://www.tamvaktinde.com.tr/sss
+- Contact & Demo: https://www.tamvaktinde.com.tr/iletisim
+- Newsroom (100 articles × 5 languages): https://www.tamvaktinde.com.tr/haberler
+- Blog & Guides (100 guides × 5 languages): https://www.tamvaktinde.com.tr/blog
+
+## Supported Languages (hreflang)
+- Turkish (tr): ?lang=tr
+- English (en): ?lang=en
+- German (de): ?lang=de
+- Russian (ru): ?lang=ru
+- Arabic (ar, RTL): ?lang=ar
+
+## Key Capabilities
+- 7/24 WhatsApp AI Assistant (Meta Cloud API)
+- Automated 40-minute appointment reminders
+- Automated Google Meet video links for online services
+- Two-way Google Calendar & Apple Calendar (.ics) synchronization
+- Customer & supplier ledger (Cari), cash/card/IBAN finance tracking
+- Digital loyalty points, reward codes, and AI marketing campaigns
+- Multi-branch Enterprise switching and staff performance analytics
+
+## Sitemap
+- https://www.tamvaktinde.com.tr/sitemap.xml

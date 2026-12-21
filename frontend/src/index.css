@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-nxa-50: #f8f9fa;
@@ -27,7 +28,7 @@
   }
 
   body {
-    @apply bg-[#F2F2F7] text-slate-900 antialiased md:bg-slate-100 md:text-slate-800;
+    @apply bg-[#F2F2F7] text-slate-900 antialiased dark:bg-[#0B0C10] dark:text-slate-100 md:bg-slate-50 md:text-slate-900 md:dark:bg-[#0B0C10] md:dark:text-slate-100;
     overscroll-behavior-y: none;
   }
 
@@ -124,15 +125,21 @@
 
 /* iOS Frosted Glass Surface */
 .ios-glass {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.84);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   backdrop-filter: saturate(180%) blur(24px);
 }
+.dark .ios-glass {
+  background: rgba(24, 24, 27, 0.82);
+}
 
 .ios-glass-canvas {
-  background: rgba(242, 242, 247, 0.84);
+  background: rgba(242, 242, 247, 0.86);
   -webkit-backdrop-filter: saturate(180%) blur(22px);
   backdrop-filter: saturate(180%) blur(22px);
+}
+.dark .ios-glass-canvas {
+  background: rgba(11, 12, 16, 0.84);
 }
 
 /* iOS Tactile Spring Press */
@@ -145,11 +152,11 @@
 
 @layer components {
   .card {
-    @apply rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 md:rounded-2xl md:border-slate-200/80 md:p-5 md:shadow-sm md:shadow-slate-200/70 md:hover:shadow-md;
+    @apply rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 dark:border-white/[0.08] dark:bg-[#16181F] dark:text-slate-100 md:rounded-2xl md:border-slate-200/80 md:p-5 md:shadow-sm md:shadow-slate-200/70 md:hover:shadow-md md:dark:border-white/[0.08] md:dark:shadow-none;
   }
 
   .input {
-    @apply w-full rounded-[14px] border border-black/[0.08] bg-white px-3.5 py-3 text-[15px] text-slate-900 outline-none transition duration-200 placeholder:text-slate-400 focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/15 md:rounded-xl md:border-slate-200 md:text-sm md:focus:border-indigo-400 md:focus:ring-indigo-100;
+    @apply w-full rounded-[14px] border border-black/[0.08] bg-white px-3.5 py-3 text-[15px] text-slate-900 outline-none transition duration-200 placeholder:text-slate-400 focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/15 dark:border-white/[0.12] dark:bg-[#1E2028] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#3898FF] md:rounded-xl md:border-slate-200 md:text-sm md:focus:border-indigo-400 md:focus:ring-indigo-100;
   }
 
   .btn {
@@ -161,15 +168,15 @@
   }
 
   .btn-dark {
-    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-slate-900 px-4 py-3 text-[15px] font-semibold text-white transition duration-200 hover:bg-slate-800 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:text-sm md:font-medium;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-slate-900 px-4 py-3 text-[15px] font-semibold text-white transition duration-200 hover:bg-slate-800 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500 md:rounded-xl md:text-sm md:font-medium;
   }
 
   .btn-soft {
-    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-black/[0.05] px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-black/[0.08] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:bg-slate-100 md:text-sm md:text-slate-700 md:hover:bg-slate-200;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-black/[0.05] px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-black/[0.08] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:bg-white/[0.14] md:rounded-xl md:bg-slate-100 md:text-sm md:text-slate-700 md:hover:bg-slate-200;
   }
 
   .btn-secondary {
-    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] border border-black/[0.08] bg-white px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-slate-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:border-slate-200 md:text-sm md:text-slate-700;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] border border-black/[0.08] bg-white px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-slate-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.12] dark:bg-[#1C1E26] dark:text-slate-100 dark:hover:bg-[#252833] md:rounded-xl md:border-slate-200 md:text-sm md:text-slate-700;
   }
 
   .btn-success {

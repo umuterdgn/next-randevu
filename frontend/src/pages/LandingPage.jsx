@@ -1,336 +1,471 @@
-import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Calendar, MessageCircle, Building2, ArrowRight, LogIn, Check, Zap, Shield, Users, Gift, CreditCard, Sparkles, Clock } from "lucide-react";
+import {
+  ArrowRight,
+  Bot,
+  Building2,
+  CalendarCheck2,
+  CheckCircle2,
+  CreditCard,
+  Globe2,
+  HeartHandshake,
+  MessageSquare,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Video,
+  Scissors,
+  Stethoscope,
+  Dumbbell,
+  Car,
+  Briefcase,
+  BookOpen,
+  Newspaper,
+} from "lucide-react";
+import PublicLayout from "../layouts/PublicLayout";
+import { useI18n } from "../context/I18nContext";
+import { useSEO } from "../hooks/useSEO";
+import { BLOG_ITEMS, NEWS_ITEMS, getLocalizedArticle } from "../data/contentData";
 
 export default function LandingPage() {
-  const [scrolled, setScrolled] = useState(false);
+  const { t, lang } = useI18n();
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  const featuredNews = NEWS_ITEMS.slice(0, 3).map((item) => getLocalizedArticle(item, lang));
+  const featuredBlogs = BLOG_ITEMS.slice(0, 3).map((item) => getLocalizedArticle(item, lang));
 
-  const scrollToPricing = () => {
-    document.getElementById("pricing").scrollIntoView({ behavior: "smooth" });
-  };
+  useSEO({
+    title: `${t("brand")} — ${t("hero_badge")}`,
+    description: t("hero_subtitle"),
+    path: "/",
+    lang,
+    keywords: "online randevu sistemi, whatsapp ai randevu, işletme yönetimi, kuaför randevu, klinik randevu, google meet randevu, tam vaktinde",
+    jsonLd: [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "Tam Vaktinde",
+        url: "https://www.tamvaktinde.com.tr",
+        logo: "https://www.tamvaktinde.com.tr/favicon.svg",
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "Tam Vaktinde",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web, iOS, Android",
+        offers: {
+          "@type": "AggregateOffer",
+          priceCurrency: "TRY",
+          lowPrice: "10000",
+          highPrice: "20000",
+        },
+      },
+    ],
+  });
+
+  const stats = [
+    { value: "1.200+", label: t("stats_businesses") },
+    { value: "185K+", label: t("stats_appointments") },
+    { value: "%64", label: t("stats_noshow") },
+    { value: "%99.9", label: t("stats_uptime") },
+  ];
+
+  const sectors = [
+    { icon: Scissors, name: { tr: "Kuaför & Güzellik", en: "Hair & Beauty", de: "Friseur & Beauty", ru: "Салоны красоты", ar: "الصالونات والتجميل" } },
+    { icon: Stethoscope, name: { tr: "Klinik & Diş", en: "Clinics & Dental", de: "Klinik & Zahnarzt", ru: "Клиники и медицина", ar: "العيادات والأسنان" } },
+    { icon: Dumbbell, name: { tr: "Pilates & Spor", en: "Pilates & Fitness", de: "Pilates & Fitness", ru: "Пилатес и фитнес", ar: "البيلاتس واللياقة" } },
+    { icon: Briefcase, name: { tr: "Danışmanlık & Hukuk", en: "Consulting & Legal", de: "Beratung & Recht", ru: "Консалтинг", ar: "الاستشارات والقانون" } },
+    { icon: Car, name: { tr: "Oto & Detailing", en: "Auto & Detailing", de: "Auto & Service", ru: "Автосервис", ar: "صيانة السيارات" } },
+    { icon: Building2, name: { tr: "Çok Şubeli Markalar", en: "Multi-Branch Chains", de: "Filialketten", ru: "Сети филиалов", ar: "السلاسل متعددة الفروع" } },
+  ];
+
+  const features = [
+    {
+      icon: Bot,
+      color: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+      title: { tr: "7/24 WhatsApp AI Asistan", en: "24/7 WhatsApp AI Assistant", de: "24/7 WhatsApp KI-Assistent", ru: "WhatsApp ИИ-ассистент 24/7", ar: "مساعد واتساب الذكي 24/7" },
+      desc: { tr: "Müşterilerinizle doğal dilde yazışır, müsait saatleri kontrol eder ve randevuyu takvime işler.", en: "Chats naturally with clients, checks live slots, and confirms appointments automatically.", de: "Antwortet natürlich, prüft freie Zeiten und bucht Termine vollautomatisch.", ru: "Общается с клиентами, проверяет слоты и записывает в календарь 24/7.", ar: "يتحدث مع العملاء، يتحقق من الأوقات المتاحة، ويثبت المواعيد تلقائياً." },
+    },
+    {
+      icon: Video,
+      color: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-400",
+      title: { tr: "Otomatik Google Meet & Takvim", en: "Auto Google Meet & Calendar", de: "Auto Google Meet & Kalender", ru: "Google Meet и Календарь", ar: "Google Meet ومزامنة التقويم" },
+      desc: { tr: "Online hizmetler için anında Google Meet bağlantısı üretir, Google ve Apple Takvim ile eşitler.", en: "Generates instant Google Meet links for remote sessions and syncs Google & Apple Calendar.", de: "Erstellt sofortige Google-Meet-Links und synchronisiert Google- & Apple-Kalender.", ru: "Создаёт ссылки Google Meet и синхронизирует Google и Apple Calendar.", ar: "ينشئ روابط Google Meet فوراً ويزامن تقويم Google وApple تلقائياً." },
+    },
+    {
+      icon: CreditCard,
+      color: "bg-sky-500/12 text-sky-600 dark:text-sky-400",
+      title: { tr: "Finans, Cari & Stok Takibi", en: "Finance, Ledgers & Inventory", de: "Finanzen, Konten & Lager", ru: "Финансы, баланс и склад", ar: "المالية والحسابات والمخزون" },
+      desc: { tr: "Tamamlanan her randevu otomatik gelir veya cari borç olarak işlenir, sarf stokları düşer.", en: "Every completed booking logs revenue or receivables automatically and deducts consumables.", de: "Abgeschlossene Termine werden direkt gebucht und Verbrauchsmaterialien abgezogen.", ru: "Завершённые визиты автоматически отражаются в финансах, долгах и складе.", ar: "يسجل الإيرادات والذمم ويخصم المخزون تلقائياً فور إتمام كل موعد." },
+    },
+    {
+      icon: HeartHandshake,
+      color: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
+      title: { tr: "Sadakat Puanı & AI Kampanya", en: "Loyalty Points & AI Campaigns", de: "Treuepunkte & KI-Kampagnen", ru: "Лояльность и ИИ-кампании", ar: "نقاط الولاء وحملات الذكاء الاصطناعي" },
+      desc: { tr: "Müşterilere otomatik ödül kodu üretin, yapay zeka ile WhatsApp ve Instagram kampanyaları hazırlayın.", en: "Issue automated reward codes and generate AI-powered WhatsApp & social campaigns.", de: "Automatische Gutscheincodes sowie KI-Kampagnentexte und Visuals per Klick.", ru: "Автопромокоды для постоянных клиентов и генерация рекламных текстов ИИ.", ar: "أكواد مكافآت تلقائية وتوليد نصوص وصور الحملات بالذكاء الاصطناعي." },
+    },
+    {
+      icon: Building2,
+      color: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
+      title: { tr: "Enterprise Çoklu Şube", en: "Enterprise Multi-Branch", de: "Enterprise Filialsteuerung", ru: "Управление сетью филиалов", ar: "إدارة الفروع المتعددة" },
+      desc: { tr: "Tek oturumdan tüm şubeleriniz arasında anında geçiş yapın, personel performansını kıyaslayın.", en: "Switch instantly across all branches from one dashboard and benchmark staff KPIs.", de: "Wechseln Sie sofort zwischen allen Filialen und vergleichen Sie Team-KPIs.", ru: "Переключайтесь между филиалами в один клик и сравнивайте KPI мастеров.", ar: "تنقل بين جميع فروعك فوراً وقارن أداء الموظفين من لوحة واحدة." },
+    },
+    {
+      icon: Globe2,
+      color: "bg-rose-500/12 text-rose-600 dark:text-rose-400",
+      title: { tr: "Çok Dilli SEO & GEO Altyapısı", en: "Multilingual SEO & GEO Ready", de: "Mehrsprachiges SEO & GEO", ru: "Мультиязычное SEO и GEO", ar: "جاهزية SEO وGEO بـ 5 لغات" },
+      desc: { tr: "5 dilde özel işletme linki, yapılandırılmış veri ve mobil iOS deneyimiyle daha fazla müşteri çekin.", en: "Branded booking links, Schema.org data, and native-grade mobile UX in 5 languages.", de: "Eigene Buchungs-URL, Schema.org-Daten und iOS-ähnliche Mobile-UX in 5 Sprachen.", ru: "Брендовая ссылка, Schema.org и мобильный интерфейс на 5 языках.", ar: "روابط حجز مخصصة وبيانات منظمة وتجربة جوال سلسة بـ 5 لغات." },
+    },
+  ];
+
+  const steps = [
+    {
+      num: "01",
+      title: { tr: "İşletmenizi ve Hizmetlerinizi Ekleyin", en: "Add Your Business & Services", de: "Betrieb & Leistungen anlegen", ru: "Добавьте услуги и график", ar: "أضف نشاطك وخدماتك" },
+      desc: { tr: "Süre, fiyat, personel ve çalışma saatlerinizi 5 dakikada tanımlayın.", en: "Configure durations, pricing, staff, and working hours in 5 minutes.", de: "Definieren Sie Dauer, Preise, Team und Öffnungszeiten in 5 Minuten.", ru: "Настройте длительность, цены, мастеров и расписание за 5 минут.", ar: "حدد المدد والأسعار والموظفين وساعات العمل خلال 5 دقائق." },
+    },
+    {
+      num: "02",
+      title: { tr: "Özel Randevu Linkini ve WhatsApp'ı Bağlayın", en: "Share Your Link & Connect WhatsApp", de: "Buchungslink & WhatsApp verbinden", ru: "Подключите ссылку и WhatsApp", ar: "شارك رابط الحجز وفعّل واتساب" },
+      desc: { tr: "Instagram biyografinize özel linkinizi koyun, WhatsApp AI 7/24 müşterileri karşılasın.", en: "Place your branded link on Instagram & Google Maps while WhatsApp AI books 24/7.", de: "Link in Instagram & Google Maps einfügen, während WhatsApp KI rund um die Uhr bucht.", ru: "Разместите ссылку в соцсетях и Google Maps, а WhatsApp ИИ примет заявки 24/7.", ar: "ضع رابطك المخصص في إنستغرام وخرائط Google ودع مساعد واتساب يحجز 24/7." },
+    },
+    {
+      num: "03",
+      title: { tr: "Otomatik Hatırlatma & Gelir Artışını İzleyin", en: "Track Automated Reminders & Growth", de: "Erinnerungen & Wachstum verfolgen", ru: "Контролируйте выручку и рост", ar: "تابع التذكيرات التلقائية ونمو الإيرادات" },
+      desc: { tr: "40 dakika kala hatırlatma, otomatik cari işleme ve personel KPI'larıyla büyüyün.", en: "40-minute reminders, automated ledger entries, and real-time KPI dashboards.", de: "40-Minuten-Erinnerungen, automatische Kassenbuchung und Echtzeit-KPIs.", ru: "Напоминания за 40 минут, автоучёт финансов и аналитика в реальном времени.", ar: "تذكيرات قبل 40 دقيقة ومحاسبة تلقائية وتقارير أداء لحظية." },
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50">
-      {/* Navbar */}
-      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? "bg-white/95 backdrop-blur-md shadow-lg" : "bg-transparent"}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-20">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-white" />
+    <PublicLayout>
+      {/* Hero Section — Clean Adaptive Light & Dark Palette */}
+      <section className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-indigo-50/70 via-white to-slate-50 dark:border-white/[0.08] dark:from-[#121524] dark:via-[#0E1018] dark:to-[#0B0C10]">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:py-24 lg:px-8">
+          <div className="grid items-center gap-12 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{t("hero_badge")}</span>
               </div>
-              <span className="text-xl font-semibold bg-gradient-to-r from-blue-700 to-indigo-700 bg-clip-text text-transparent">
-                TamVaktinde
-              </span>
-              <span className="text-xs text-slate-400 font-medium">by Nxa</span>
+
+              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl lg:text-[54px] lg:leading-[1.1]">
+                {t("hero_title_1")}{" "}
+                <span className="bg-gradient-to-r from-[#007AFF] to-indigo-600 bg-clip-text text-transparent dark:from-sky-400 dark:to-indigo-400">
+                  {t("hero_title_2")}
+                </span>
+              </h1>
+
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
+                {t("hero_subtitle")}
+              </p>
+
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Link to="/paketler" className="btn-primary gap-2 px-6 py-3.5 text-base shadow-md">
+                  <span>{t("hero_cta_primary")}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link to="/iletisim" className="btn-secondary gap-2 px-6 py-3.5 text-base">
+                  <MessageSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>{t("hero_cta_secondary")}</span>
+                </Link>
+              </div>
+
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600 dark:text-slate-400 sm:text-sm">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  {t("hero_trust_1")}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-indigo-500" />
+                  {t("hero_trust_2")}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Bot className="h-4 w-4 text-sky-500" />
+                  {t("hero_trust_3")}
+                </span>
+              </div>
             </div>
-            <Link
-              to="/login"
-              className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium rounded-lg transition-all duration-200 flex items-center gap-2 shadow-lg shadow-blue-200"
-            >
-              <LogIn className="w-4 h-4" />
-              Sisteme Giriş Yap
+
+            {/* Interactive Platform Preview Card */}
+            <div className="lg:col-span-5">
+              <div className="rounded-[26px] border border-slate-200/90 bg-white p-5 shadow-xl shadow-indigo-500/5 dark:border-white/[0.1] dark:bg-[#151822] dark:shadow-none">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-white/[0.08]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+                      <CalendarCheck2 className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">Tam Vaktinde Live</p>
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">● WhatsApp AI Active</p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                    2026
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  {stats.map((s) => (
+                    <div
+                      key={s.label}
+                      className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-white/[0.06] dark:bg-[#1C202E]"
+                    >
+                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                        {s.value}
+                      </p>
+                      <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {s.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 rounded-2xl border border-emerald-200/70 bg-emerald-50/70 p-3.5 dark:border-emerald-500/20 dark:bg-emerald-500/10">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                    <TrendingUp className="h-4 w-4" />
+                    <span>+38% Online Randevu &amp; Sadakat Artışı</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Sectors Strip */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+            {t("sectors_title")}
+          </h2>
+          <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-400 sm:text-base">
+            {t("sectors_sub")}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {sectors.map((sec) => {
+            const Icon = sec.icon;
+            return (
+              <div
+                key={sec.name.en}
+                className="card ios-press flex flex-col items-center justify-center p-4 text-center"
+              >
+                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 sm:text-sm">
+                  {sec.name[lang] || sec.name.tr}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Core Modules Grid */}
+      <section className="border-y border-slate-200/80 bg-white dark:border-white/[0.08] dark:bg-[#11131A]">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+              {t("features_title")}
+            </h2>
+            <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-400 sm:text-base">
+              {t("features_sub")}
+            </p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {features.map((f) => {
+              const Icon = f.icon;
+              return (
+                <div key={f.title.en} className="card ios-press flex flex-col justify-between p-6">
+                  <div>
+                    <div className={`mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl ${f.color}`}>
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                      {f.title[lang] || f.title.tr}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      {f.desc[lang] || f.desc.tr}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works (3 Steps) */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+            {t("how_title")}
+          </h2>
+          <p className="mt-2.5 text-sm text-slate-600 dark:text-slate-400 sm:text-base">
+            {t("how_sub")}
+          </p>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          {steps.map((st) => (
+            <div key={st.num} className="card p-6">
+              <span className="inline-flex rounded-xl bg-indigo-50 px-3 py-1 text-sm font-extrabold text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300 tabular-nums">
+                {st.num}
+              </span>
+              <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
+                {st.title[lang] || st.title.tr}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {st.desc[lang] || st.desc.tr}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Featured News & Blog Previews (SEO + Internal Linking) */}
+      <section className="border-t border-slate-200/80 bg-white dark:border-white/[0.08] dark:bg-[#11131A]">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 space-y-14">
+          {/* News Row */}
+          <div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  <Newspaper className="h-4 w-4" />
+                  <span>{t("nav_news")}</span>
+                </div>
+                <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+                  {t("latest_news_title")}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  {t("latest_news_sub")}
+                </p>
+              </div>
+              <Link to="/haberler" className="btn-soft gap-1.5 shrink-0">
+                <span>{t("view_all_news")}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-3">
+              {featuredNews.map((art) => (
+                <Link
+                  key={art.slug}
+                  to={`/haberler/${art.slug}`}
+                  className="card ios-press group overflow-hidden p-0 flex flex-col"
+                >
+                  <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-white/[0.04]">
+                    <img
+                      src={art.image}
+                      alt={art.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                        {art.category}
+                      </span>
+                      <h3 className="mt-2.5 text-base font-bold text-slate-900 dark:text-white line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                        {art.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
+                        {art.summary}
+                      </p>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                      <span>{art.publishedAt}</span>
+                      <span>{art.readMinutes} {t("min_read")}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          {/* Blog Row */}
+          <div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-8">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  <BookOpen className="h-4 w-4" />
+                  <span>{t("nav_blog")}</span>
+                </div>
+                <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+                  {t("latest_blog_title")}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  {t("latest_blog_sub")}
+                </p>
+              </div>
+              <Link to="/blog" className="btn-soft gap-1.5 shrink-0">
+                <span>{t("view_all_blog")}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-3">
+              {featuredBlogs.map((art) => (
+                <Link
+                  key={art.slug}
+                  to={`/blog/${art.slug}`}
+                  className="card ios-press group overflow-hidden p-0 flex flex-col"
+                >
+                  <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-white/[0.04]">
+                    <img
+                      src={art.image}
+                      alt={art.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                        {art.category}
+                      </span>
+                      <h3 className="mt-2.5 text-base font-bold text-slate-900 dark:text-white line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                        {art.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
+                        {art.summary}
+                      </p>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                      <span>{art.publishedAt}</span>
+                      <span>{art.readMinutes} {t("min_read")}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Clean Adaptive Bottom CTA (NO dark slab in light mode!) */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="rounded-[28px] border border-indigo-200/80 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-8 text-center shadow-sm dark:border-indigo-500/25 dark:from-indigo-950/50 dark:via-[#141724] dark:to-sky-950/30 md:p-14">
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+            {t("cta_title")}
+          </h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm text-slate-600 dark:text-slate-300 sm:text-base">
+            {t("cta_sub")}
+          </p>
+          <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link to="/paketler" className="btn-primary gap-2 px-7 py-3.5 text-base">
+              <span>{t("cta_btn")}</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link to="/sss" className="btn-secondary px-7 py-3.5 text-base">
+              {t("nav_faq")}
             </Link>
           </div>
         </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section className="pt-40 pb-32 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-        {/* Glow Effect */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-gradient-to-r from-blue-400/20 via-indigo-400/20 to-purple-400/20 rounded-full blur-3xl -z-10"></div>
-        
-        <div className="max-w-4xl mx-auto relative">
-          <div className="text-center">
-            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold text-slate-900 mb-8 tracking-tight">
-              İşletmenizi
-              <span className="block bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent mt-2">
-                Tam Vaktinde Yönetin
-              </span>
-            </h1>
-            <p className="text-xl text-slate-600 mb-12 max-w-2xl mx-auto leading-relaxed">
-              Randevu, müşteri yönetimi ve otomatik hatırlatıcılar tek bir ekranda. İşletmenizi büyütmek için ihtiyacınız olan tüm araçlar.
-            </p>
-            <button
-              onClick={scrollToPricing}
-              className="group px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium rounded-lg transition-all duration-200 flex items-center gap-3 mx-auto shadow-xl shadow-blue-200 hover:shadow-blue-300"
-            >
-              Hemen Başla
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </button>
-          </div>
-        </div>
       </section>
-
-      {/* Features Section */}
-      <section className="py-32 px-4 sm:px-6 lg:px-8 bg-white">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-20">
-            <h2 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight">
-              Güçlü Özellikler
-            </h2>
-            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-              İşletmenizi bir adım öne taşıyacak kapsamlı çözümler
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {/* Feature 1 */}
-            <div className="group p-8 bg-white border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-              <div className="w-14 h-14 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                <Calendar className="w-7 h-7 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-3">Kusursuz Randevu Yönetimi</h3>
-              <p className="text-slate-600 leading-relaxed">
-                Müşterilerinize 7/24 online randevu alma imkanı sunun. Akıllı takvim ve çakışma kontrolü ile randevularınızı profesyonelce yönetin.
-              </p>
-            </div>
-
-            {/* Feature 2 */}
-            <div className="group p-8 bg-white border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-              <div className="w-14 h-14 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                <Users className="w-7 h-7 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-3">Personel ve Takvim</h3>
-              <p className="text-slate-600 leading-relaxed">
-                Ekibinizdeki her personelin kendi çalışma saatlerini ve takvimini yönetin. Randevuları otomatik olarak uygun personele atayın.
-              </p>
-            </div>
-
-            {/* Feature 3 */}
-            <div className="group p-8 bg-white border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-              <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                <MessageCircle className="w-7 h-7 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-3">Otomatik Hatırlatıcılar</h3>
-              <p className="text-slate-600 leading-relaxed">
-                Randevu öncesi WhatsApp ve SMS bildirimleriyle 'gelmeyen müşteri' sorununu bitirin. Randevu kaçırma oranlarını %80 azaltın.
-              </p>
-            </div>
-
-            {/* Feature 4 */}
-            <div className="group p-8 bg-white border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-              <div className="w-14 h-14 bg-gradient-to-br from-amber-500 to-orange-500 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                <Gift className="w-7 h-7 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-3">CRM ve Sadakat Programı</h3>
-              <p className="text-slate-600 leading-relaxed">
-                Müşterilerinize puanlar kazandırın, indirim kodları (Örn: NXA-1234) oluşturun. Sadakat programı ile müşteri bağlılığını artırın.
-              </p>
-            </div>
-
-            {/* Feature 5 */}
-            <div className="group p-8 bg-white border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-              <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                <Building2 className="w-7 h-7 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-3">Bayi ve Şube Altyapısı</h3>
-              <p className="text-slate-600 leading-relaxed">
-                Kendi satış ağınızı kurun, komisyonlarınızı otomatik yönetin. Birden fazla şubeyi tek panelden merkezi olarak kontrol edin.
-              </p>
-            </div>
-
-            {/* Feature 6 */}
-            <div className="group p-8 bg-white border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
-              <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                <CreditCard className="w-7 h-7 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-3">Güvenli Online Ödeme</h3>
-              <p className="text-slate-600 leading-relaxed">
-                PayTR entegrasyonu ile hizmetlerinizin ödemesini anında ve güvenle alın. Online ödeme seçenekleriyle gelirlerinizi artırın.
-              </p>
-            </div>
-
-            {/* Feature 7 - Coming Soon */}
-            <div className="group p-8 bg-gradient-to-br from-slate-50 to-blue-50 border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
-              <div className="absolute top-4 right-4 px-3 py-1 bg-gradient-to-r from-amber-400 to-orange-400 text-white text-xs font-bold rounded-full">
-                Avantaj Özellik
-              </div>
-              <div className="w-14 h-14 bg-gradient-to-br from-violet-500 to-purple-500 rounded-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                <Sparkles className="w-7 h-7 text-white" />
-              </div>
-              <h3 className="text-xl font-semibold text-slate-900 mb-3">Yapay Zeka Stüdyosu</h3>
-              <p className="text-slate-600 leading-relaxed">
-                Sosyal medya görsellerinizi ve kampanyalarınızı saniyeler içinde AI ile üretin. Profesyonel içerik oluşturma artık çok kolay.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing Section */}
-      <section id="pricing" className="py-32 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-slate-50 via-white to-blue-50">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-20">
-            <h2 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight">
-              Size Uygun Paket
-            </h2>
-            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-              İşletmenizin ihtiyaçlarına göre esnek paket seçenekleri
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {/* Fiziksel Plan */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-8 hover:border-blue-400 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-              <div className="mb-8">
-                <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center mb-4">
-                  <Building2 className="w-7 h-7 text-white" />
-                </div>
-                <h3 className="text-xl font-semibold text-slate-900 mb-2">Fiziksel</h3>
-                <p className="text-slate-600 text-sm">Mağaza ve salonlar için ideal</p>
-              </div>
-              <div className="mb-8">
-                <span className="text-4xl font-bold text-slate-900">₺15.000</span>
-                <span className="text-slate-600">/yıl</span>
-              </div>
-              <ul className="space-y-4 mb-8">
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Sınırsız randevu yönetimi</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">WhatsApp hatırlatıcıları</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Tek şube desteği</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Müşteri takip sistemi</span>
-                </li>
-              </ul>
-              <a
-                href="https://www.nxa.com.tr/urunler"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium rounded-lg transition-all duration-200 text-center shadow-lg shadow-blue-200"
-              >
-                Satın Al
-              </a>
-            </div>
-
-            {/* Online Plan - Featured */}
-            <div className="bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl p-8 relative hover:shadow-2xl hover:-translate-y-1 transition-all duration-300">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-gradient-to-r from-amber-400 to-orange-400 text-white text-xs font-bold rounded-full shadow-lg">
-                En Popüler
-              </div>
-              <div className="mb-8">
-                <div className="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center mb-4">
-                  <Zap className="w-7 h-7 text-white" />
-                </div>
-                <h3 className="text-xl font-semibold text-white mb-2">Online</h3>
-                <p className="text-blue-100 text-sm">Online hizmet verenler için</p>
-              </div>
-              <div className="mb-8">
-                <span className="text-4xl font-bold text-white">₺13.000</span>
-                <span className="text-blue-100">/yıl</span>
-              </div>
-              <ul className="space-y-4 mb-8">
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-white flex-shrink-0 mt-0.5" />
-                  <span className="text-blue-50">Tüm Fiziksel özellikleri</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-white flex-shrink-0 mt-0.5" />
-                  <span className="text-blue-50">Google Meet entegrasyonu</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-white flex-shrink-0 mt-0.5" />
-                  <span className="text-blue-50">Online ödeme sistemi</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-white flex-shrink-0 mt-0.5" />
-                  <span className="text-blue-50">Özel randevu linki</span>
-                </li>
-              </ul>
-              <a
-                href="https://www.nxa.com.tr/urunler"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block w-full px-6 py-3 bg-white hover:bg-blue-50 text-blue-900 font-medium rounded-lg transition-all duration-200 text-center shadow-lg"
-              >
-                Satın Al
-              </a>
-            </div>
-
-            {/* Full Plan */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-8 hover:border-blue-400 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-              <div className="mb-8">
-                <div className="w-14 h-14 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center mb-4">
-                  <Shield className="w-7 h-7 text-white" />
-                </div>
-                <h3 className="text-xl font-semibold text-slate-900 mb-2">Full</h3>
-                <p className="text-slate-600 text-sm">Büyük işletmeler için kapsamlı</p>
-              </div>
-              <div className="mb-8">
-                <span className="text-4xl font-bold text-slate-900 tabular-nums">₺20.000</span>
-                <span className="text-slate-600">/yıl</span>
-              </div>
-              <ul className="space-y-4 mb-8">
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Tüm Online özellikleri</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Sınırsız şube desteği</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Bayi/Personel yönetimi</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Özel API erişimi</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Check className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-slate-700">Öncelikli destek</span>
-                </li>
-              </ul>
-              <a
-                href="https://www.nxa.com.tr/urunler"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium rounded-lg transition-all duration-200 text-center shadow-lg shadow-blue-200"
-              >
-                Satın Al
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-gradient-to-br from-slate-900 to-slate-800 text-white py-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-8">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <span className="text-xl font-semibold">TamVaktinde</span>
-                <p className="text-slate-400 text-sm">by Nxa</p>
-              </div>
-            </div>
-            <p className="text-slate-400 text-sm">
-              © 2026 TamVaktinde. Tüm hakları saklıdır.
-            </p>
-          </div>
-        </div>
-      </footer>
-    </div>
+    </PublicLayout>
   );
 }
