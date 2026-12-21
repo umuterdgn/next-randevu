@@ -105,23 +105,26 @@ const bootstrap = async () => {
     console.log("✅ Hizmetler zaten mevcut, atlanıyor.");
   }
 
-  // Start cron jobs only in stateful environments (not Vercel serverless)
+  // Start cron jobs and listen only in non-serverless environments
   if (!process.env.VERCEL) {
     startCronJobs();
-  }
 
-  // Only listen to port in non-production (local) environment
-  if (process.env.NODE_ENV !== 'production') {
-    app.listen(port, () => {
-      console.log(`Backend running on http://localhost:${port}`);
-    });
+    if (process.env.NODE_ENV !== "production") {
+      app.listen(port, () => {
+        console.log(`Backend running on http://localhost:${port}`);
+      });
+    }
   }
 };
 
-bootstrap().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// On Vercel serverless, DB connection is handled per-request by app.js middleware.
+// Avoid running heavy seeding or calling process.exit(1) at module import time.
+if (!process.env.VERCEL) {
+  bootstrap().catch((err) => {
+    console.error("Bootstrap error:", err);
+    process.exit(1);
+  });
+}
 
 process.on('uncaughtException', (err) => console.error('🔥 ÖLÜMCÜL HATA (Uncaught):', err));
 process.on('unhandledRejection', (err) => console.error('🔥 ÖLÜMCÜL HATA (Promise):', err));

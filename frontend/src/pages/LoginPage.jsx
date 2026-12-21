@@ -59,11 +59,11 @@ export default function LoginPage() {
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-semibold text-slate-700">E-posta</label>
-          <input className="input w-full" type="email" placeholder="ornek@sirket.com" value={email} required onChange={(e) => setEmail(e.target.value)} />
+          <input className="input w-full" type="email" autoComplete="email" placeholder="ornek@sirket.com" value={email} required onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div>
           <label className="mb-1.5 block text-sm font-semibold text-slate-700">Şifre</label>
-          <input className="input w-full" placeholder="••••••••" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input className="input w-full" placeholder="••••••••" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <div className="text-right">
           <button
