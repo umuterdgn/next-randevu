@@ -35,7 +35,7 @@ async function generateUniqueSlug(name) {
     .replace(/[^a-z0-9\s-]/g, "") // Sadece harf, rakam, boşluk ve tire bırak
     .replace(/\s+/g, "-") // Boşlukları tire ile değiştir
     .replace(/-+/g, "-") // Birden fazla tireyi tek tireye çevir
-    .trim("-"); // Baş ve sondaki tireleri temizle
+    .replace(/^-+|-+$/g, ""); // Baş ve sondaki tireleri temizle
 
   // Slug boşsa rastgele bir değer kullan
   if (!slug) {

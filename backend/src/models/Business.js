@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const businessSchema = new mongoose.Schema(
   {
     business_id: { type: String, required: true, unique: true, index: true },
-    slug: { type: String, unique: true, index: true, lowercase: true },
+    slug: { type: String, unique: true, sparse: true, index: true, lowercase: true },
     name: { type: String, required: true, trim: true },
     sector: { type: String, required: true, trim: true },
     phone: { type: String, required: true, trim: true },
@@ -20,6 +20,11 @@ const businessSchema = new mongoose.Schema(
     ai_token_balance: { type: Number, default: 0, min: 0 },
     logo_url: { type: String, default: "" },
     is_active: { type: Boolean, default: true },
+    payment_status: {
+      type: String,
+      enum: ["pending", "paid", "failed", "cancelled"],
+      default: "paid",
+    },
     whatsapp_token: { type: String, default: "" },
     whatsapp_phone_number_id: { type: String, default: "" },
     wa_phone_number_id: { type: String, trim: true },

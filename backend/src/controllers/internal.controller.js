@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Business } from "../models/Business.js";
 import { Agent } from "../models/Agent.js";
 import { NexaFinance } from "../models/NexaFinance.js";
@@ -6,35 +7,43 @@ export const activateAccount = async (req, res) => {
   try {
     const { business_id, plan, amount, payment_method, agent_id, type, credits_amount } = req.body;
 
-    // Find business - use findOne to handle string business_id
-    const business = await Business.findOne({
-      $or: [
-        { _id: business_id },
-        { business_id: business_id }
-      ]
-    });
+    if (!business_id) {
+      return res.status(400).json({ success: false, message: "business_id gereklidir" });
+    }
+
+    // Safely query by _id (only if valid ObjectId) or string business_id
+    const query = mongoose.Types.ObjectId.isValid(business_id)
+      ? { $or: [{ _id: business_id }, { business_id }] }
+      : { business_id };
+
+    const business = await Business.findOne(query);
     if (!business) {
       return res.status(404).json({ success: false, message: "İşletme bulunamadı" });
     }
 
     // Handle AI Credits purchase
     if (type === 'ai_credits') {
-      const creditsToAdd = credits_amount || 50; // Default 50 credits
-      business.ai_campaign_credits += creditsToAdd;
+      const creditsToAdd = Number(credits_amount) || 50; // Default 50 credits
+      business.ai_token_balance = (business.ai_token_balance || 0) + creditsToAdd;
       await business.save();
 
       return res.status(200).json({ 
         success: true, 
         message: `${creditsToAdd} kredi başarıyla yüklendi`,
         creditsAdded: creditsToAdd,
-        currentCredits: business.ai_campaign_credits
+        currentCredits: business.ai_token_balance
       });
     }
 
     // Handle subscription activation (default behavior)
     business.is_active = true;
     business.payment_status = "paid";
-    business.plan = plan || business.plan;
+    if (plan) {
+      const normalizedPlan = plan === "fiziksel" ? "physical" : plan;
+      if (["physical", "online", "full", "enterprise"].includes(normalizedPlan)) {
+        business.plan = normalizedPlan;
+      }
+    }
     await business.save();
 
     // Process agent commission if agent_id is provided
@@ -44,13 +53,14 @@ export const activateAccount = async (req, res) => {
         return res.status(404).json({ success: false, message: "Bayi bulunamadı" });
       }
 
-      const commission_amount = amount * agent.commission_rate;
+      const numericAmount = Number(amount) || 0;
+      const commission_amount = numericAmount * agent.commission_rate;
 
-      // Create sale record
+      // Create sale record using business.business_id for consistency
       await NexaFinance.create({
         agent_id: agent._id,
-        business_id: business._id,
-        amount,
+        business_id: business.business_id,
+        amount: numericAmount,
         payment_method,
         commission_amount,
         status: "completed",

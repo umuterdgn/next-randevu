@@ -178,12 +178,7 @@ export default function OwnerPage() {
   };
 
   const handleSaveSettings = async () => {
-    try {
-      await api.put("/business/settings", settings);
-      toast.success("Ayarlar başarıyla kaydedildi!");
-    } catch (error) {
-      toast.error("Ayarlar kaydedilirken hata oluştu");
-    }
+    toast("İşletme bazlı ayarlar ilgili işletmenin panelinden yönetilmektedir.");
   };
 
   const handleDeleteAgent = async (agentId) => {
@@ -543,14 +538,16 @@ export default function OwnerPage() {
                       </span>
                       <span
                         className={`badge ${
-                          b.plan === 'full' 
-                            ? 'bg-purple-100 text-purple-700' 
-                            : b.plan === 'online' 
-                              ? 'bg-blue-100 text-blue-700' 
-                              : 'bg-slate-100 text-slate-700'
+                          b.plan === 'enterprise'
+                            ? 'bg-amber-100 text-amber-800'
+                            : b.plan === 'full' 
+                              ? 'bg-purple-100 text-purple-700' 
+                              : b.plan === 'online' 
+                                ? 'bg-blue-100 text-blue-700' 
+                                : 'bg-slate-100 text-slate-700'
                         }`}
                       >
-                        {b.plan === 'full' ? 'Full' : b.plan === 'online' ? 'Online' : 'Fiziksel'}
+                        {b.plan === 'enterprise' ? 'Enterprise' : b.plan === 'full' ? 'Full' : b.plan === 'online' ? 'Online' : 'Fiziksel'}
                       </span>
                     </div>
                   </div>

@@ -19,8 +19,12 @@ export default function AgentLoginPage() {
       const data = response.data;
 
       if (data.success || response.status === 200) {
-        localStorage.setItem("agent", JSON.stringify(data.data || data.user || data));
-        localStorage.setItem("token", response.data.data.token);
+        const agentPayload = data.data || data.user || data;
+        const token = data.data?.token || data.token;
+        localStorage.setItem("agent", JSON.stringify(agentPayload));
+        if (token) {
+          localStorage.setItem("token", token);
+        }
         toast.success("Giriş başarılı!");
         navigate("/agent/dashboard");
       } else {

@@ -181,8 +181,8 @@ export const resetPassword = async (req, res) => {
       });
     }
 
-    // Set new password
-    user.password = password;
+    // Hash and set new password (User schema does not have a pre-save hash hook)
+    user.password = await bcrypt.hash(password, 10);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();
@@ -244,24 +244,34 @@ export const ssoLogin = async (req, res) => {
       const randomPassword = crypto.randomBytes(16).toString('hex');
       const hashedPassword = await bcrypt.hash(randomPassword, 10);
 
-      // Create user without business_id initially (will be set after Business creation)
+      // Create user linked to existing business if present, otherwise 'pending'
       user = await User.create({
-        business_id: 'pending', // Temporary business_id
-        business_ref: null,
+        business_id: business ? business.business_id : 'pending',
+        business_ref: business ? business._id : null,
         name: name || 'İşletme Sahibi',
-        email: email,
+        email: email.toLowerCase().trim(),
         phone: phone || '',
         password: hashedPassword,
-        role: 'owner',
+        role: 'business',
         is_active: true,
         sso_plan_type: planType || 'physical' // Store plan type from SSO
       });
 
       console.log("Auto-created User for SSO:", user.email);
     } else {
+      let modified = false;
+      // If user was pending but business now exists, link them
+      if (business && (!user.business_id || user.business_id === 'pending')) {
+        user.business_id = business.business_id;
+        user.business_ref = business._id;
+        modified = true;
+      }
       // Update existing user with plan type if provided
       if (planType && !user.sso_plan_type) {
         user.sso_plan_type = planType;
+        modified = true;
+      }
+      if (modified) {
         await user.save();
       }
     }
@@ -336,8 +346,8 @@ export const staffLogin = async (req, res) => {
       });
     }
 
-    // Find staff member by email - NO populate calls
-    const staff = await Staff.findOne({ email }).lean();
+    // Find staff member by email (explicitly select password since Staff schema hides it by default)
+    const staff = await Staff.findOne({ email: email.toLowerCase().trim() }).select("+password").lean();
 
     if (!staff) {
       return res.status(401).json({
@@ -372,10 +382,11 @@ export const staffLogin = async (req, res) => {
       });
     }
 
-    // Generate JWT token
+    // Generate JWT token using actual staff role (staff, cashier, dealer)
+    const effectiveRole = staff.role || 'staff';
     const tokenPayload = {
       id: staff._id,
-      role: 'staff',
+      role: effectiveRole,
       business_id: staff.business_id,
     };
 
@@ -419,7 +430,7 @@ export const staffLogin = async (req, res) => {
         _id: staff._id,
         name: staff.name,
         email: staff.email,
-        role: 'staff',
+        role: effectiveRole,
         business_id: staff.business_id,
       },
       token,

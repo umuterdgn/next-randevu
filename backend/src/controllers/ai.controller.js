@@ -4,20 +4,29 @@ import { Business } from "../models/Business.js";
 import Groq from "groq-sdk";
 import OpenAI from "openai";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+const getOpenAIClient = () => {
+  if (!process.env.OPENAI_API_KEY) {
+    return null;
+  }
+  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+};
 
 export const generateCampaignController = async (req, res) => {
   const { sector, city, target, segment, duration } = req.body;
-  const businessId = req.user?.business_id || null;
+  const businessId = req.business_id || req.user?.business_id || null;
 
   if (businessId) {
     const business = await Business.findOne({ business_id: businessId });
-    if (!business)
+    if (!business) {
       return res
         .status(404)
         .json({ success: false, message: "İşletme bulunamadı" });
+    }
+    if ((business.ai_token_balance || 0) <= 0) {
+      return res
+        .status(402)
+        .json({ success: false, message: "Yetersiz AI kredisi. Lütfen kredi yükleyin." });
+    }
   }
 
   const data = await generateCampaign(
@@ -30,12 +39,12 @@ export const generateCampaignController = async (req, res) => {
   );
 
   if (businessId) {
-    await Business.updateOne(
-      { business_id: businessId },
-      { $inc: { ai_campaign_credits: -1 } },
+    const updatedBusiness = await Business.findOneAndUpdate(
+      { business_id: businessId, ai_token_balance: { $gt: 0 } },
+      { $inc: { ai_token_balance: -1, ai_usage_count: 1 } },
+      { new: true },
     );
-    const business = await Business.findOne({ business_id: businessId });
-    data.creditsRemaining = Math.max(0, business?.ai_campaign_credits || 0);
+    data.creditsRemaining = Math.max(0, updatedBusiness?.ai_token_balance || 0);
   }
 
   await logAudit({
@@ -55,14 +64,26 @@ export const generateCampaignController = async (req, res) => {
 
 export const generateImageController = async (req, res) => {
   const { prompt, format = "post" } = req.body;
-  const businessId = req.user?.business_id || null;
+  const businessId = req.business_id || req.user?.business_id || null;
+
+  if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Görsel açıklaması (prompt) gereklidir." });
+  }
 
   if (businessId) {
     const business = await Business.findOne({ business_id: businessId });
-    if (!business)
+    if (!business) {
       return res
         .status(404)
         .json({ success: false, message: "İşletme bulunamadı" });
+    }
+    if ((business.ai_token_balance || 0) <= 0) {
+      return res
+        .status(402)
+        .json({ success: false, message: "Yetersiz AI kredisi. Lütfen kredi yükleyin." });
+    }
   }
 
   let size = "1024x1024";
@@ -104,12 +125,18 @@ export const generateImageController = async (req, res) => {
   }
 
   try {
+    const openai = getOpenAIClient();
+    if (!openai) {
+      return res.status(503).json({
+        success: false,
+        message: "Görsel üretim servisi yapılandırılmamış (OPENAI_API_KEY eksik).",
+      });
+    }
     const response = await openai.images.generate({
-      model: "gpt-image-2",
+      model: "dall-e-3",
       prompt: enhancedPrompt,
       n: 1,
       size: size,
-      quality: "auto",
     });
     const imageData =
       response.data && response.data[0] ? response.data[0] : response;
@@ -133,13 +160,13 @@ export const generateImageController = async (req, res) => {
     // ARTIK O FAZLADAN const imageUrl = ... SATIRI YOK!
 
     if (businessId) {
-      await Business.updateOne(
-        { business_id: businessId },
+      const updatedBusiness = await Business.findOneAndUpdate(
+        { business_id: businessId, ai_token_balance: { $gt: 0 } },
         { $inc: { ai_token_balance: -1, ai_usage_count: 1 } },
+        { new: true },
       );
 
-      const business = await Business.findOne({ business_id: businessId });
-      const remainingTokens = Math.max(0, business?.ai_token_balance || 0);
+      const remainingTokens = Math.max(0, updatedBusiness?.ai_token_balance || 0);
 
       await logAudit({
         business_id: businessId || "saas_root",
@@ -153,9 +180,9 @@ export const generateImageController = async (req, res) => {
         meta: { prompt, source: imageUrl },
       });
 
-      res.json({ success: true, imageUrl, remainingTokens });
+      res.json({ success: true, imageUrl, remainingTokens, remainingCredits: remainingTokens });
     } else {
-      res.json({ success: true, imageUrl, remainingTokens: null });
+      res.json({ success: true, imageUrl, remainingTokens: null, remainingCredits: null });
     }
   } catch (error) {
     console.error("DALL-E Error:", error);

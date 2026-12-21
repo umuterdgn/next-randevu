@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { Business } from "../models/Business.js";
 import { Appointment } from "../models/Appointment.js";
 
@@ -13,8 +14,11 @@ export async function getAvailableSlots(businessId, date, serviceDuration) {
   const targetDate = new Date(date);
   const dayName = targetDate.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
 
-  // İşletmenin çalışma saatlerini getir - try both _id and business_id
-  let business = await Business.findOne({ _id: businessId });
+  // İşletmenin çalışma saatlerini getir - safely check ObjectId before querying _id
+  let business = null;
+  if (mongoose.Types.ObjectId.isValid(businessId)) {
+    business = await Business.findOne({ _id: businessId });
+  }
   if (!business) {
     business = await Business.findOne({ business_id: businessId });
   }
@@ -55,29 +59,33 @@ export async function getAvailableSlots(businessId, date, serviceDuration) {
   const existingAppointments = await Appointment.find({
     business_id: actualBusinessId,
     starts_at: { $gte: dateStart, $lte: dateEnd },
-    status: { $in: ["pending", "approved", "blocked"] },
+    status: { $in: ["pending", "approved", "arrived", "confirmed", "blocked"] },
   });
 
   // Çalışma saatlerini dakika cinsinden hesapla
   const openMinutes = timeToMinutes(daySchedule.open);
   const closeMinutes = timeToMinutes(daySchedule.close);
+  const slotStep = Math.max(5, Number(business?.bookingSettings?.slotInterval) || 15);
+  const bufferTime = Math.max(0, Number(business?.bookingSettings?.bufferTime) || 0);
+  const maxConcurrent = Math.max(1, Number(business?.bookingSettings?.maxConcurrent) || 1);
 
   // Molaları dakika cinsinden hesapla
-  const breakRanges = daySchedule.breaks.map((breakTime) => ({
+  const breakRanges = (daySchedule.breaks || []).map((breakTime) => ({
     start: timeToMinutes(breakTime.start),
     end: timeToMinutes(breakTime.end),
   }));
 
-  // Mevcut randevuları dakika cinsinden aralıklara çevir
+  // Mevcut randevuları dakika cinsinden aralıklara çevir (buffer süresi dahil)
   const appointmentRanges = existingAppointments.map((apt) => ({
     start: dateToMinutes(apt.starts_at),
-    end: dateToMinutes(apt.ends_at),
+    end: dateToMinutes(apt.ends_at) + bufferTime,
+    isBlocked: apt.status === "blocked",
   }));
 
   const availableSlots = [];
 
   // Açılış saatinden kapanış saatine kadar slot oluştur
-  for (let currentMinutes = openMinutes; currentMinutes + serviceDuration <= closeMinutes; currentMinutes += 15) {
+  for (let currentMinutes = openMinutes; currentMinutes + serviceDuration <= closeMinutes; currentMinutes += slotStep) {
     const slotEnd = currentMinutes + serviceDuration;
 
     // Slotun molalarla çakışıp çakışmadığını kontrol et
@@ -85,13 +93,15 @@ export async function getAvailableSlots(businessId, date, serviceDuration) {
       return hasOverlap(currentMinutes, slotEnd, breakRange.start, breakRange.end);
     });
 
-    // Slotun mevcut randevularla çakışıp çakışmadığını kontrol et
-    const overlapsWithAppointment = appointmentRanges.some((aptRange) => {
-      return hasOverlap(currentMinutes, slotEnd, aptRange.start, aptRange.end);
-    });
+    // Engellenmiş slot veya maxConcurrent kapasite kontrolü
+    const overlappingAppointments = appointmentRanges.filter((aptRange) =>
+      hasOverlap(currentMinutes, slotEnd, aptRange.start, aptRange.end),
+    );
+    const hasBlocked = overlappingAppointments.some((apt) => apt.isBlocked);
+    const capacityExceeded = overlappingAppointments.length >= maxConcurrent;
 
     // Çakışma yoksa müsait slot olarak ekle
-    if (!overlapsWithBreak && !overlapsWithAppointment) {
+    if (!overlapsWithBreak && !hasBlocked && !capacityExceeded) {
       availableSlots.push(minutesToTime(currentMinutes));
     }
   }

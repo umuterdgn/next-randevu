@@ -1,19 +1,24 @@
 import { Router } from "express";
 import { Appointment } from "../models/Appointment.js";
 import { Business } from "../models/Business.js";
+import { requireAuth } from "../middleware/auth.js";
 import { createEvents } from "ics";
-import axios from "axios";
 
 const router = Router();
 
 /**
  * GET /api/appointments/:businessId
- * Get all appointments for a specific business
- * Sorted by date and time (nearest first)
+ * Get all appointments for a specific business (Authenticated & tenant-checked)
  */
-router.get("/:businessId", async (req, res) => {
+router.get("/:businessId", requireAuth, async (req, res) => {
   try {
     const { businessId } = req.params;
+    if (req.user.role !== "owner" && req.user.business_id !== businessId) {
+      return res.status(403).json({
+        success: false,
+        message: "Bu işletmenin randevularına erişim yetkiniz yok",
+      });
+    }
 
     const appointments = await Appointment.find({ business_id: businessId })
       .sort({ starts_at: 1 })
@@ -102,6 +107,24 @@ router.put("/:id/reschedule", async (req, res) => {
     // Calculate end time based on service duration
     const durationMs = appointment.ends_at - appointment.starts_at;
     const newEndDateTime = new Date(newStartDateTime.getTime() + durationMs);
+
+    // Check for slot conflicts
+    const business = await Business.findOne({ business_id: appointment.business_id });
+    const maxAllowed = business?.bookingSettings?.maxConcurrent || 1;
+    const overlappingCount = await Appointment.countDocuments({
+      _id: { $ne: appointment._id },
+      business_id: appointment.business_id,
+      status: { $nin: ["cancelled", "rejected"] },
+      starts_at: { $lt: newEndDateTime },
+      ends_at: { $gt: newStartDateTime },
+    });
+
+    if (overlappingCount >= maxAllowed) {
+      return res.status(400).json({
+        success: false,
+        message: "Seçilen yeni tarih ve saat doludur",
+      });
+    }
 
     // Update appointment
     const updatedAppointment = await Appointment.findByIdAndUpdate(

@@ -79,7 +79,7 @@ export default function AgentDashboard() {
       if (response.status === 200 || response.status === 201) {
         // Check if payment_link exists (credit card) or not (cash)
         if (response.data.data.payment_link) {
-          // Credit card payment: show payment link modal
+          // Credit card payment: show payment link modal (keep selectedPlan until modal closes)
           setPaymentLink(response.data.data.payment_link);
           setShowRegistrationForm(false);
           setShowSuccessState(true);
@@ -87,6 +87,7 @@ export default function AgentDashboard() {
           // Cash payment: show success toast
           toast.success("✅ Nakit tahsilat yapıldı, işletme hesabı anında aktifleştirildi ve komisyonunuz işlendi!");
           setShowRegistrationForm(false);
+          setSelectedPlan("physical");
         }
         setRegistrationForm({
           business_name: "",
@@ -98,7 +99,6 @@ export default function AgentDashboard() {
           amount: "",
           payment_method: "cash",
         });
-        setSelectedPlan("physical");
         loadSalesHistory(agent._id);
         loadAgentBusinesses(agent._id);
       } else {
@@ -114,6 +114,7 @@ export default function AgentDashboard() {
 
   const handleLogout = () => {
     localStorage.removeItem("agent");
+    localStorage.removeItem("token");
     navigate("/agent");
   };
 
@@ -481,7 +482,7 @@ export default function AgentDashboard() {
                 </button>
                 <button
                   onClick={() => {
-                    const planNames = { physical: 'Fiziksel', online: 'Online', full: 'Full' };
+                    const planNames = { physical: 'Fiziksel', online: 'Online', full: 'Full', enterprise: 'Enterprise' };
                     const planName = planNames[selectedPlan] || 'Fiziksel';
                     const message = `Merhaba, Nexa ${planName} paketiniz için güvenli ödeme linkiniz: ${paymentLink}`;
                     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
@@ -495,7 +496,10 @@ export default function AgentDashboard() {
 
               <div className="mt-4 pt-4 border-t border-slate-200">
                 <button
-                  onClick={() => setShowSuccessState(false)}
+                  onClick={() => {
+                    setShowSuccessState(false);
+                    setSelectedPlan("physical");
+                  }}
                   className="w-full py-3 px-4 text-slate-600 hover:text-slate-800 hover:bg-slate-50 rounded-xl transition-colors"
                 >
                   Kapat

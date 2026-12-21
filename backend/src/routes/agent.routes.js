@@ -5,7 +5,7 @@ import { Business } from "../models/Business.js";
 import { User } from "../models/User.js";
 import { NexaFinance } from "../models/NexaFinance.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireRole, requireSaasOwner } from "../middleware/auth.js";
 import { sendWhatsAppMessage } from "../services/whatsapp.service.js";
 import { loginAgent } from "../services/auth.service.js";
 
@@ -43,10 +43,8 @@ router.post("/login", asyncHandler(async (req, res) => {
 }));
 
 // Agent register new business
-router.post("/register-business", asyncHandler(async (req, res) => {
+router.post("/register-business", requireAuth, requireRole("agent", "owner"), asyncHandler(async (req, res) => {
   try {
-    console.log("DEBUG: Register business request received:", req.body);
-
     const {
       business_name,
       business_sector,
@@ -60,26 +58,13 @@ router.post("/register-business", asyncHandler(async (req, res) => {
       plan,
     } = req.body;
 
-    console.log("DEBUG: Extracted fields:", {
-      business_name,
-      business_sector,
-      owner_name,
-      owner_email,
-      owner_password: owner_password ? "****" : "MISSING",
-      owner_phone,
-      amount,
-      payment_method,
-      agent_id,
-      plan
-    });
+    const effectiveAgentId = req.user.role === "agent" ? req.user._id : agent_id;
 
     // Verify agent exists
-    const agent = await Agent.findById(agent_id);
+    const agent = await Agent.findById(effectiveAgentId);
     if (!agent) {
-      console.error("ERROR: Agent not found:", agent_id);
       return res.status(404).json({ success: false, message: "Bayi bulunamadı" });
     }
-    console.log("DEBUG: Agent found:", agent._id);
 
     // Generate URL-friendly slug from business name
     const generateSlug = (name) => {
@@ -102,8 +87,11 @@ router.post("/register-business", asyncHandler(async (req, res) => {
         .replace(/-+/g, '-');
     };
 
-    const slug = generateSlug(business_name);
-    console.log("DEBUG: Generated slug:", slug);
+    let slug = generateSlug(business_name) || `isletme-${Date.now()}`;
+    const existingSlug = await Business.findOne({ slug }).lean();
+    if (existingSlug) {
+      slug = `${slug}-${Math.random().toString(36).substring(2, 6)}`;
+    }
 
     // Determine business status based on payment method
     const isCashPayment = payment_method === 'cash';
@@ -250,7 +238,10 @@ router.post("/register-business", asyncHandler(async (req, res) => {
 }));
 
 // Get agent's sales history
-router.get("/sales/:agentId", asyncHandler(async (req, res) => {
+router.get("/sales/:agentId", requireAuth, requireRole("agent", "owner"), asyncHandler(async (req, res) => {
+  if (req.user.role === "agent" && req.user._id.toString() !== req.params.agentId) {
+    return res.status(403).json({ success: false, message: "Bu bayinin satışlarını görüntüleme yetkiniz yok" });
+  }
   const sales = await NexaFinance.find({ agent_id: req.params.agentId })
     .populate("agent_id", "name email")
     .sort({ createdAt: -1 });
@@ -286,7 +277,7 @@ router.get("/sales/:agentId", asyncHandler(async (req, res) => {
 }));
 
 // Super Admin: Get all sales
-router.get("/admin/all-sales", asyncHandler(async (req, res) => {
+router.get("/admin/all-sales", requireAuth, requireRole("owner"), requireSaasOwner, asyncHandler(async (req, res) => {
   try {
     const sales = await NexaFinance.find()
       .populate("agent_id", "name email phone")
@@ -309,19 +300,13 @@ router.get("/admin/all-sales", asyncHandler(async (req, res) => {
       business: businessMap.get(sale.business_id) || { name: 'Unknown', sector: 'Unknown' }
     }));
 
-    console.log("DEBUG: Sales from database:", sales);
-    console.log("DEBUG: Sales count:", sales.length);
-
     const totalSales = sales.reduce((sum, sale) => sum + sale.amount, 0);
     const totalCommission = sales.reduce((sum, sale) => sum + sale.commission_amount, 0);
-
-    console.log("DEBUG: Total sales:", totalSales);
-    console.log("DEBUG: Total commission:", totalCommission);
 
     res.json({
       success: true,
       data: {
-        sales,
+        sales: salesWithBusiness,
         totalSales,
         totalCommission,
       },
@@ -333,11 +318,9 @@ router.get("/admin/all-sales", asyncHandler(async (req, res) => {
 }));
 
 // Super Admin: Get all agents
-router.get("/admin/agents", asyncHandler(async (req, res) => {
+router.get("/admin/agents", requireAuth, requireRole("owner"), requireSaasOwner, asyncHandler(async (req, res) => {
   try {
     const agents = await Agent.find().select("-password").sort({ createdAt: -1 });
-    console.log("DEBUG: Agents from database:", agents);
-    console.log("DEBUG: Agents count:", agents.length);
     res.json({ success: true, data: agents });
   } catch (error) {
     console.error("Get all agents error:", error);
@@ -346,7 +329,7 @@ router.get("/admin/agents", asyncHandler(async (req, res) => {
 }));
 
 // Super Admin: Create agent
-router.post("/admin/agents", asyncHandler(async (req, res) => {
+router.post("/admin/agents", requireAuth, requireRole("owner"), requireSaasOwner, asyncHandler(async (req, res) => {
   try {
     const { name, email, password, phone, commission_rate } = req.body;
     
@@ -359,7 +342,10 @@ router.post("/admin/agents", asyncHandler(async (req, res) => {
       commission_rate: commission_rate || 0.1,
     });
 
-    res.status(201).json({ success: true, data: agent });
+    const agentObj = agent.toObject();
+    delete agentObj.password;
+
+    res.status(201).json({ success: true, data: agentObj });
   } catch (error) {
     console.error("Create agent error:", error);
     res.status(500).json({ success: false, message: "Bayi oluşturma sırasında hata oluştu" });
@@ -367,7 +353,7 @@ router.post("/admin/agents", asyncHandler(async (req, res) => {
 }));
 
 // Super Admin: Update agent
-router.put("/admin/agents/:id", asyncHandler(async (req, res) => {
+router.put("/admin/agents/:id", requireAuth, requireRole("owner"), requireSaasOwner, asyncHandler(async (req, res) => {
   try {
     const { name, email, phone, commission_rate, is_active } = req.body;
     
@@ -385,7 +371,7 @@ router.put("/admin/agents/:id", asyncHandler(async (req, res) => {
 }));
 
 // Super Admin: Delete agent
-router.delete("/admin/agents/:id", asyncHandler(async (req, res) => {
+router.delete("/admin/agents/:id", requireAuth, requireRole("owner"), requireSaasOwner, asyncHandler(async (req, res) => {
   try {
     await Agent.findByIdAndDelete(req.params.id);
     res.json({ success: true, message: "Bayi başarıyla silindi" });
@@ -396,9 +382,12 @@ router.delete("/admin/agents/:id", asyncHandler(async (req, res) => {
 }));
 
 // Get agent's businesses
-router.get("/:agentId/businesses", asyncHandler(async (req, res) => {
+router.get("/:agentId/businesses", requireAuth, requireRole("agent", "owner"), asyncHandler(async (req, res) => {
   try {
     const { agentId } = req.params;
+    if (req.user.role === "agent" && req.user._id.toString() !== agentId) {
+      return res.status(403).json({ success: false, message: "Bu bayinin işletmelerini görüntüleme yetkiniz yok" });
+    }
 
     // Verify agent exists
     const agent = await Agent.findById(agentId);

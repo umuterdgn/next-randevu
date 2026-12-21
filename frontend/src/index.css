@@ -43,6 +43,14 @@ body {
     @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700 transition duration-200 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
+  .btn-secondary {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition duration-200 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-success {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-medium text-white transition duration-200 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
   .badge {
     @apply rounded-full px-2.5 py-1 text-xs font-medium;
   }

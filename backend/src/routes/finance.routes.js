@@ -1,15 +1,25 @@
 import { Router } from "express";
-import mongoose from "mongoose";
 import { Transaction } from "../models/Transaction.js";
 import { Cari } from "../models/Cari.js";
-import { Customer } from "../models/Customer.js";
 import { Supplier } from "../models/Supplier.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireRole } from "../middleware/auth.js";
 import { requireTenant } from "../middleware/tenant.js";
 
+const PAYMENT_METHOD_MAP = {
+  cash: "Nakit",
+  credit_card: "Kredi Kartı",
+  transfer: "IBAN/EFT",
+  Nakit: "Nakit",
+  "Kredi Kartı": "Kredi Kartı",
+  "IBAN/EFT": "IBAN/EFT",
+};
+
+const normalizePaymentMethod = (method) => PAYMENT_METHOD_MAP[method] || "Nakit";
+
 const router = Router();
-router.use(requireAuth, requireRole("admin", "staff", "business"), requireTenant);
+// requireAuth is already applied at /api/business mount in app.js
+router.use(requireRole("admin", "staff", "cashier", "dealer", "business"), requireTenant);
 
 router.get("/finance", asyncHandler(async (req, res) => {
   const transactions = await Transaction.find({ business_id: req.business_id }).sort({ createdAt: -1 });
@@ -18,12 +28,16 @@ router.get("/finance", asyncHandler(async (req, res) => {
 
 router.post("/finance", asyncHandler(async (req, res) => {
   const { type, amount, description, payment_method, staff_id } = req.body;
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return res.status(400).json({ message: "Geçerli bir tutar giriniz" });
+  }
   const transaction = await Transaction.create({
     business_id: req.business_id,
     type,
-    amount,
+    amount: numericAmount,
     description,
-    payment_method: payment_method || "Nakit",
+    payment_method: normalizePaymentMethod(payment_method),
     staff_id: staff_id || null,
   });
   res.status(201).json(transaction);
@@ -80,14 +94,8 @@ router.get("/cari/:entityType/:entityId", asyncHandler(async (req, res) => {
 }));
 
 router.post("/cari/debt", asyncHandler(async (req, res) => {
-  // Temporary cleanup: Drop old index if it exists
-  try {
-    await mongoose.model('Cari').collection.dropIndex('business_id_1_customer_id_1');
-  } catch (e) {
-    // Index doesn't exist or other error, ignore
-  }
-
   const { entity_type, entity_id, amount, description } = req.body;
+  const numericAmount = Number(amount);
 
   // Validate required fields
   if (!entity_type || !entity_id) {
@@ -95,6 +103,12 @@ router.post("/cari/debt", asyncHandler(async (req, res) => {
       error: "ValidationError",
       message: "entity_type and entity_id are required",
       received: { entity_type, entity_id }
+    });
+  }
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return res.status(400).json({
+      error: "ValidationError",
+      message: "Geçerli ve pozitif bir borç tutarı giriniz",
     });
   }
 
@@ -115,14 +129,14 @@ router.post("/cari/debt", asyncHandler(async (req, res) => {
     });
   }
 
-  cari.total_debt += amount;
+  cari.total_debt += numericAmount;
   cari.total_balance = cari.total_debt - cari.total_paid;
   cari.transactions.push({
     date: new Date(),
-    amount,
+    amount: numericAmount,
     type: "debt",
     description: description || "Borç kaydı",
-    remaining_amount: amount,
+    remaining_amount: numericAmount,
   });
   await cari.save();
 
@@ -131,6 +145,8 @@ router.post("/cari/debt", asyncHandler(async (req, res) => {
 
 router.post("/cari/payment", asyncHandler(async (req, res) => {
   const { entity_type, entity_id, amount, payment_method, description, debt_date, target_debt_id, staff_id } = req.body;
+  const numericAmount = Number(amount);
+  const normalizedMethod = normalizePaymentMethod(payment_method);
 
   // Validate required fields
   if (!entity_type || !entity_id) {
@@ -138,6 +154,12 @@ router.post("/cari/payment", asyncHandler(async (req, res) => {
       error: "ValidationError",
       message: "entity_type and entity_id are required",
       received: { entity_type, entity_id }
+    });
+  }
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    return res.status(400).json({
+      error: "ValidationError",
+      message: "Geçerli ve pozitif bir ödeme tutarı giriniz",
     });
   }
 
@@ -165,28 +187,28 @@ router.post("/cari/payment", asyncHandler(async (req, res) => {
     const formattedDate = dateObj.toLocaleDateString('tr-TR');
     paymentDescription = `${formattedDate} tarihli borç ödemesi`;
   } else {
-    paymentDescription = description || `Ödeme alındı - ${payment_method}`;
+    paymentDescription = description || `Ödeme alındı - ${normalizedMethod}`;
   }
 
   // If target_debt_id is provided, deduct from that specific debt's remaining_amount
   if (target_debt_id) {
     const targetDebt = cari.transactions.id(target_debt_id);
     if (targetDebt && targetDebt.type === 'debt') {
-      targetDebt.remaining_amount -= amount;
+      targetDebt.remaining_amount -= numericAmount;
       if (targetDebt.remaining_amount < 0) {
         targetDebt.remaining_amount = 0;
       }
     }
   }
 
-  cari.total_paid += amount;
+  cari.total_paid += numericAmount;
   cari.total_balance = cari.total_debt - cari.total_paid;
   cari.transactions.push({
     date: new Date(),
-    amount,
+    amount: numericAmount,
     type: "payment",
     description: paymentDescription,
-    payment_method: payment_method || "Nakit",
+    payment_method: normalizedMethod,
     staff_id,
   });
   await cari.save();
@@ -194,9 +216,9 @@ router.post("/cari/payment", asyncHandler(async (req, res) => {
   await Transaction.create({
     business_id: req.business_id,
     type: entity_type === "supplier" ? "expense" : "income",
-    amount,
+    amount: numericAmount,
     description: paymentDescription,
-    payment_method: payment_method || "Nakit",
+    payment_method: normalizedMethod,
     staff_id,
   });
 

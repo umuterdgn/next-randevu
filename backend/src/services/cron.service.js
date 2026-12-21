@@ -1,4 +1,5 @@
 import cron from 'node-cron';
+import mongoose from 'mongoose';
 import { Appointment } from '../models/Appointment.js';
 import { Business } from '../models/Business.js';
 import axios from 'axios';
@@ -17,36 +18,38 @@ export const startCronJobs = () => {
       const fortyMinutesLater = new Date(now.getTime() + 40 * 60 * 1000);
       const fortyOneMinutesLater = new Date(now.getTime() + 41 * 60 * 1000);
 
-      console.log('🔍 Randevu hatırlatıcı kontrolü çalışıyor...');
-
-      // Find appointments that are 40-41 minutes away and are confirmed/pending
+      // Find appointments that are 40-41 minutes away and are approved/confirmed/pending
       const appointments = await Appointment.find({
         starts_at: { $gte: fortyMinutesLater, $lte: fortyOneMinutesLater },
-        status: { $in: ['confirmed', 'pending'] },
+        status: { $in: ['approved', 'confirmed', 'pending'] },
         reminder_sent: { $ne: true } // Only send if reminder not already sent
-      });
-
-      console.log(`📊 ${appointments.length} randevu için hatırlatıcı gönderilecek.`);
+      }).populate('customer_id');
 
       for (const appointment of appointments) {
         try {
-          // Manually fetch business to avoid ObjectId casting issues
-          const business = await Business.findOne({
-            $or: [
-              { _id: appointment.business_id },
-              { business_id: appointment.business_id }
-            ]
-          });
+          // Safely fetch business without ObjectId CastError
+          const bizQuery = mongoose.Types.ObjectId.isValid(appointment.business_id)
+            ? { $or: [{ _id: appointment.business_id }, { business_id: appointment.business_id }] }
+            : { business_id: appointment.business_id };
+          const business = await Business.findOne(bizQuery);
           if (!business) continue;
 
+          const rawPhone = appointment.customer_phone || appointment.customer_id?.phone;
+          if (!rawPhone) continue;
+
           // Format phone number
-          let cleanPhone = appointment.customer_phone.replace(/[^0-9]/g, '');
+          let cleanPhone = String(rawPhone).replace(/[^0-9]/g, '');
           if (cleanPhone.startsWith('0')) cleanPhone = '90' + cleanPhone.substring(1);
 
-          const msg = `Merhaba! ⏳ Hatırlatma: ${business.name} işletmesindeki randevunuzun başlamasına yaklaşık 40 dakika kalmıştır. Sizi bekliyoruz!\n\nDetaylar: https://tamvaktinde.com.tr/randevu/${appointment._id}`;
+          const waPhoneId = business.whatsapp_phone_number_id || business.wa_phone_number_id || process.env.WA_PHONE_NUMBER_ID;
+          const waToken = business.whatsapp_token || process.env.WA_TOKEN;
+          if (!waPhoneId || !waToken) continue;
+
+          const frontendUrl = (process.env.FRONTEND_URL || 'https://tamvaktinde.com.tr').replace(/\/$/, '');
+          const msg = `Merhaba! ⏳ Hatırlatma: ${business.name} işletmesindeki randevunuzun başlamasına yaklaşık 40 dakika kalmıştır. Sizi bekliyoruz!\n\nDetaylar: ${frontendUrl}/randevu/${appointment._id}`;
 
           await axios.post(
-            `https://graph.facebook.com/v17.0/${process.env.WA_PHONE_NUMBER_ID}/messages`,
+            `https://graph.facebook.com/v19.0/${waPhoneId}/messages`,
             {
               messaging_product: 'whatsapp',
               to: cleanPhone,
@@ -54,7 +57,7 @@ export const startCronJobs = () => {
               text: { body: msg }
             },
             {
-              headers: { Authorization: `Bearer ${process.env.WA_TOKEN}` }
+              headers: { Authorization: `Bearer ${waToken}` }
             }
           );
 

@@ -34,15 +34,12 @@ import {
 } from "../controllers/business.controller.js";
 import { generateImageController } from "../controllers/ai.controller.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
-import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireRole } from "../middleware/auth.js";
 import { requireTenant } from "../middleware/tenant.js";
 import { validate } from "../middleware/validate.js";
-import { upload } from "../middleware/upload.js";
+import { upload, uploadCsv } from "../middleware/upload.js";
 import { Customer } from "../models/Customer.js";
-import {
-  sendWhatsAppNotification,
-  sendCampaignMessage,
-} from "../utils/whatsapp.util.js";
+import { sendCampaignMessage } from "../utils/whatsapp.util.js";
 import {
   createAppointmentRules,
   createCustomerRules,
@@ -53,117 +50,27 @@ import {
 } from "../validators/business.validators.js";
 import { Business } from "../models/Business.js";
 import { Appointment } from "../models/Appointment.js";
-import axios from "axios";
+
 const router = Router();
 
-// Route for creating business from SSO user (before tenant middleware)
+// Route for creating business from SSO user (before tenant middleware; requireAuth already applied in app.js)
 router.post(
   "/create-from-user",
-  requireAuth,
   asyncHandler(createBusinessFromUser),
 );
 
-// All other routes require tenant
+// All other routes require tenant (requireAuth already applied in app.js)
 router.use(
-  requireAuth,
   requireRole(
     "admin",
     "staff",
     "cashier",
     "dealer",
     "business",
+    "business_admin",
     "owner",
-    "business_owner",
-    "superadmin",
   ),
   requireTenant,
-);
-router.post(
-  "/campaign/send",
-  asyncHandler(async (req, res) => {
-    const { campaignText, segment } = req.body;
-    const idToUse = req.business_id || req.user?.business_id;
-
-    if (!campaignText) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Kampanya metni boş olamaz." });
-    }
-
-    const business = await Business.findOne({ business_id: idToUse });
-    const customers = await Customer.find({ business_id: idToUse.toString() });
-
-    if (customers.length === 0) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Gönderilecek müşteri bulunamadı." });
-    }
-
-    const hasOfficialApi =
-      business.whatsapp_token && business.whatsapp_phone_number_id;
-    const QR_BOT_URL =
-      process.env.QR_BOT_URL || "http://localhost:3001/api/send-message";
-
-    let successCount = 0;
-    let failCount = 0;
-
-    console.log(
-      `\n🚀 KAMPANYA GÖNDERİMİ BAŞLADI! Toplam Müşteri: ${customers.length}`,
-    );
-
-    for (const customer of customers) {
-      if (!customer.phone) continue;
-      const cleanPhone = customer.phone.replace(/[^0-9]/g, "");
-
-      try {
-        if (hasOfficialApi) {
-          // A: Facebook Resmi API
-          await axios.post(
-            `https://graph.facebook.com/v19.0/${business.whatsapp_phone_number_id}/messages`,
-            {
-              messaging_product: "whatsapp",
-              recipient_type: "individual",
-              to: cleanPhone,
-              type: "text",
-              text: { preview_url: false, body: campaignText },
-            },
-            {
-              headers: {
-                Authorization: `Bearer ${business.whatsapp_token}`,
-                "Content-Type": "application/json",
-              },
-            },
-          );
-        } else {
-          // B: Korsan QR Bot Yöntemi
-          await axios.post(QR_BOT_URL, {
-            phone: cleanPhone,
-            message: campaignText,
-          });
-        }
-
-        successCount++;
-        console.log(`✅ BAŞARILI: ${customer.phone}`);
-        // Spam yememek için 30-60 saniye aralıklı mola
-        await new Promise((resolve) => setTimeout(resolve, Math.random() * 30000 + 30000));
-      } catch (error) {
-        console.error(
-          `❌ HATA (${customer.phone}):`,
-          error.response?.data || error.message,
-        );
-        failCount++;
-      }
-    }
-
-    console.log(
-      `🏁 KAMPANYA BİTTİ: ${successCount} kişiye ulaştı, ${failCount} başarısız.\n`,
-    );
-    res.json({
-      success: true,
-      message: `Kampanya tamamlandı! Başarılı: ${successCount}, Başarısız: ${failCount}`,
-      totalSent: successCount,
-    });
-  }),
 );
 router.get("/dashboard", asyncHandler(dashboard));
 router.get("/services", asyncHandler(listServices));
@@ -249,13 +156,17 @@ router.post(
     const business = await Business.findOne({ business_id: idToUse });
     const customers = await Customer.find({ business_id: idToUse.toString() });
 
+    if (!business) {
+      return res
+        .status(404)
+        .json({ success: false, message: "İşletme bulunamadı." });
+    }
+
     if (customers.length === 0)
       return res
         .status(404)
         .json({ success: false, message: "Gönderilecek müşteri bulunamadı." });
 
-    // Use centralized WhatsApp utility
-    const { sendCampaignMessage } = await import("../utils/whatsapp.util.js");
     let successCount = 0;
 
     console.log(
@@ -308,7 +219,7 @@ router.get(
 
 router.put("/settings", asyncHandler(updateBusinessSettingsController));
 router.patch("/logo", upload.single("logo"), asyncHandler(uploadLogo));
-router.post("/upload-contacts", upload.single("contacts"), asyncHandler(uploadContacts));
+router.post("/upload-contacts", uploadCsv.single("contacts"), asyncHandler(uploadContacts));
 router.get("/staff", asyncHandler(listStaff));
 router.post("/staff", asyncHandler(addStaff));
 router.put("/staff/:id", asyncHandler(updateStaff));
@@ -330,16 +241,19 @@ router.get("/branches", asyncHandler(listBranches));
 router.patch("/appointments/:id/extra-services", asyncHandler(addExtraServices));
 
 // Staff routes
-router.get("/staff/appointments", requireAuth, requireRole("staff"), asyncHandler(getStaffAppointments));
-router.get("/staff/performance", requireAuth, requireRole("admin", "business", "owner", "business_owner"), asyncHandler(getStaffPerformance));
+router.get("/staff/appointments", requireRole("staff"), asyncHandler(getStaffAppointments));
+router.get("/staff/performance", requireRole("admin", "business", "business_admin", "owner"), asyncHandler(getStaffPerformance));
 
 /**
  * GET /:businessId/calendar.ics
- * Generate ICS feed for all business appointments
+ * Generate ICS feed for all business appointments (tenant-isolated)
  */
 router.get("/:businessId/calendar.ics", async (req, res) => {
   try {
     const { businessId } = req.params;
+    if (req.user?.role !== "owner" && req.business_id !== businessId) {
+      return res.status(403).send("Forbidden");
+    }
 
     // DÜZELTİLDİ: Calendar için sadece business_id araması yapıldı.
     const business = await Business.findOne({ business_id: businessId });

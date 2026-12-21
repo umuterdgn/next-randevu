@@ -21,8 +21,9 @@ import Modal from "./Modal";
 
 const Item = ({ to, label, icon: Icon, collapsed, onNavigate, requiresFull, requiresEnterprise, businessData }) => {
   const { pathname } = useLocation();
-  const active = pathname.startsWith(to);
-  const isLocked = requiresFull && businessData?.plan !== 'full';
+  const isRootRoute = to === "/business" || to === "/owner";
+  const active = isRootRoute ? pathname === to : pathname.startsWith(to);
+  const isLocked = requiresFull && !["full", "enterprise"].includes(businessData?.plan);
   const isEnterpriseLocked = requiresEnterprise && businessData?.plan !== 'enterprise';
 
   const handleClick = (e) => {
@@ -89,6 +90,8 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
     { to: "/owner", label: "Owner Dashboard", icon: LayoutDashboard },
     { to: "/owner/applications", label: "Applications", icon: Sparkles },
     { to: "/owner/businesses", label: "Businesses", icon: Building2 },
+    { to: "/owner/agents", label: "Bayiler", icon: Users },
+    { to: "/owner/sales", label: "Satışlar", icon: DollarSign },
   ];
 
   const bizMenu = [

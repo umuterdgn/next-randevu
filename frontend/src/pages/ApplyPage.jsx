@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
 export default function ApplyPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [form, setForm] = useState({ business_name: "", phone: "", email: "", sector: "", city: "" });
   const [loading, setLoading] = useState(false);
   const labels = {
@@ -43,12 +42,16 @@ export default function ApplyPage() {
       });
 
       if (response.data.success) {
-        // Update user in auth context with new business_id
+        // Update token and user in auth context with new business_id
+        if (response.data.token) {
+          localStorage.setItem("token", response.data.token);
+        }
         localStorage.setItem("user", JSON.stringify(response.data.user));
-        window.location.reload(); // Reload to update auth state
+        toast.success("İşletmeniz başarıyla oluşturuldu!");
+        window.location.href = "/business";
       }
     } catch (error) {
-      alert("İşletme oluşturulamadı: " + (error.response?.data?.message || error.message));
+      toast.error("İşletme oluşturulamadı: " + (error.response?.data?.message || error.message));
     } finally {
       setLoading(false);
     }
@@ -92,12 +95,16 @@ export default function ApplyPage() {
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">{labels.phone}</label>
               <input
                 type="text"
-                className="input w-full bg-slate-50"
+                className={`input w-full ${user?.phone ? "bg-slate-50" : ""}`}
                 placeholder="Telefon numarası"
                 value={form.phone}
-                readOnly
+                required
+                readOnly={Boolean(user?.phone)}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
               />
-              <p className="text-xs text-slate-500 mt-1">SSO ile gelen telefon (değiştirilemez)</p>
+              {user?.phone && (
+                <p className="text-xs text-slate-500 mt-1">SSO ile gelen telefon (değiştirilemez)</p>
+              )}
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-700">{labels.sector}</label>

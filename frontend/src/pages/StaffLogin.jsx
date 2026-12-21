@@ -26,9 +26,9 @@ export default function StaffLogin() {
         toast.success("Giriş başarılı!");
         // Small delay to ensure state is updated before navigation
         setTimeout(() => {
-          // Cashiers redirect to business dashboard, other staff to staff portal
+          // Cashiers redirect to appointments page, other staff to staff portal
           if (response.data.user.role === 'cashier') {
-            navigate("/business");
+            navigate("/business/appointments");
           } else {
             navigate("/staff/dashboard");
           }

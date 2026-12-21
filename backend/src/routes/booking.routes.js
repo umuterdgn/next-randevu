@@ -7,6 +7,8 @@ import { Customer } from "../models/Customer.js";
 import { RewardCode } from "../models/RewardCode.js";
 import { getAvailableSlots } from "../services/availability.service.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
+import { requireTenant } from "../middleware/tenant.js";
 import {
   sendWhatsAppNotification,
   sendRewardNotification,
@@ -55,11 +57,12 @@ router.get(
 router.get(
   "/business/:slug",
   asyncHandler(async (req, res) => {
-    const business = await Business.findOne({ slug: req.params.slug });
+    const business = await Business.findOne({ slug: req.params.slug })
+      .select("-whatsapp_token -whatsapp_phone_number_id -wa_phone_number_id -google_calendar_tokens");
     if (!business) return res.status(404).json({ error: "İşletme bulunamadı" });
 
     // DÜZELTME: $or tuzağı temizlendi, sadece business_id araması yapılıyor.
-    const services = await Service.find({ business_id: business.business_id });
+    const services = await Service.find({ business_id: business.business_id, is_active: true });
 
     res.json({ business, services });
   }),
@@ -156,7 +159,7 @@ router.post(
       business_id: business.business_id, // DÜZELTME
       starts_at: { $lt: endDate },
       ends_at: { $gt: startDate },
-      status: { $ne: "cancelled" },
+      status: { $nin: ["cancelled", "rejected"] },
     });
 
     if (activeAppointmentsCount >= maxAllowed) {
@@ -450,18 +453,26 @@ router.get(
 
 router.patch(
   "/:appointmentId/complete",
+  requireAuth,
+  requireRole("admin", "staff", "cashier", "dealer", "business"),
+  requireTenant,
   asyncHandler(async (req, res) => {
     const { appointmentId } = req.params;
-    const appointment = await Appointment.findByIdAndUpdate(
-      appointmentId,
-      { status: "completed" },
-      { new: true },
-    );
+    const existing = await Appointment.findOne({
+      _id: appointmentId,
+      business_id: req.business_id,
+    });
 
-    if (!appointment)
+    if (!existing)
       return res.status(404).json({ success: false, message: "Bulunamadı" });
 
-    // DÜZELTME: Sadece business_id araması
+    if (existing.status === "completed") {
+      return res.json({ success: true, message: "Zaten tamamlandı", data: existing });
+    }
+
+    existing.status = "completed";
+    const appointment = await existing.save();
+
     let business = await Business.findOne({
       business_id: appointment.business_id,
     });
@@ -481,7 +492,7 @@ router.patch(
           is_used: false,
         });
         customer.loyalty_points = 0;
-        await sendRewardNotification(customer.phone, business.name, codeString);
+        await sendRewardNotification(customer.phone, business.name, codeString, business);
       }
       await customer.save();
     }

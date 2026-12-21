@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Package, Plus, Edit, Trash2, Save, X } from "lucide-react";
-import { toast } from "react-toastify";
+import toast from "react-hot-toast";
 import { getProducts, addProduct, updateProduct, deleteProduct } from "../api/product";
-import api from "../api/client";
 
 export default function InventoryPage() {
   const [products, setProducts] = useState([]);
@@ -78,9 +77,12 @@ export default function InventoryPage() {
   };
 
   const handleQuickStockUpdate = async (id, newStock) => {
+    const parsedStock = parseInt(newStock, 10);
+    if (isNaN(parsedStock) || parsedStock < 0) return;
     try {
       const product = products.find(p => p._id === id);
-      await updateProduct(id, { ...product, stock: parseInt(newStock) });
+      if (!product) return;
+      await updateProduct(id, { ...product, stock: parsedStock });
       toast.success("Stok güncellendi");
       loadProducts();
     } catch (error) {

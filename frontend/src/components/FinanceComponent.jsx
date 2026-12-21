@@ -30,13 +30,15 @@ export default function FinanceComponent() {
       let filteredTransactions = response.data;
       
       if (dateRange.startDate) {
+        const start = new Date(`${dateRange.startDate}T00:00:00`);
         filteredTransactions = filteredTransactions.filter(
-          (t) => new Date(t.createdAt) >= new Date(dateRange.startDate)
+          (t) => new Date(t.createdAt) >= start
         );
       }
       if (dateRange.endDate) {
+        const end = new Date(`${dateRange.endDate}T23:59:59.999`);
         filteredTransactions = filteredTransactions.filter(
-          (t) => new Date(t.createdAt) <= new Date(dateRange.endDate)
+          (t) => new Date(t.createdAt) <= end
         );
       }
       

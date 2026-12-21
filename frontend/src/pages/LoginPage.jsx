@@ -15,9 +15,10 @@ export default function LoginPage() {
   const [forgotLoading, setForgotLoading] = useState(false);
 
   if (user) {
-    if (user.role === "owner") return <Navigate to="/owner" />;
-    if (user.role === "business" || user.role === "cashier") return <Navigate to="/business" />;
-    return <Navigate to="/business" />;
+    if (user.role === "owner") return <Navigate to="/owner" replace />;
+    if (user.role === "staff") return <Navigate to="/staff/dashboard" replace />;
+    if (user.role === "cashier") return <Navigate to="/business/appointments" replace />;
+    return <Navigate to="/business" replace />;
   }
 
   const handleForgotPassword = async (e) => {

@@ -15,6 +15,7 @@ export const errorHandler = (err, _req, res, _next) => {
 
   res.status(statusCode).json({
     message,
+    ...(err.require_apply ? { require_apply: true } : {}),
     ...(details ? { details } : {}),
     ...(process.env.NODE_ENV !== "production" ? { stack: err.stack } : {}),
   });

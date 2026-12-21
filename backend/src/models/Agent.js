@@ -36,6 +36,4 @@ const agentSchema = new mongoose.Schema(
   }
 );
 
-agentSchema.index({ email: 1 });
-
 export const Agent = mongoose.model("Agent", agentSchema);

@@ -17,8 +17,14 @@ export const createCustomerRules = [
 ];
 
 export const createAppointmentRules = [
-  body("customer_id").isMongoId().withMessage("Invalid customer_id"),
-  body("service_id").isMongoId().withMessage("Invalid service_id"),
+  body("customer_id")
+    .if((_val, { req }) => req.body?.status !== "blocked")
+    .isMongoId()
+    .withMessage("Invalid customer_id"),
+  body("service_id")
+    .if((_val, { req }) => req.body?.status !== "blocked")
+    .isMongoId()
+    .withMessage("Invalid service_id"),
   body("starts_at").isISO8601().withMessage("starts_at must be a valid date"),
   body("note").optional().isString(),
 ];

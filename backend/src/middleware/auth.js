@@ -1,5 +1,6 @@
 import { User } from "../models/User.js";
 import { Staff } from "../models/Staff.js";
+import { Agent } from "../models/Agent.js";
 import { createError } from "../utils/appError.js";
 import { verifyToken } from "../utils/jwt.js";
 import { asyncHandler } from "./asyncHandler.js";
@@ -34,6 +35,11 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   let user;
   if (userRole === 'staff' || userRole === 'cashier' || userRole === 'dealer') {
     user = await Staff.findById(userId).lean();
+  } else if (userRole === 'agent') {
+    const agent = await Agent.findById(userId).select("-password").lean();
+    if (agent) {
+      user = { ...agent, role: "agent" };
+    }
   } else {
     user = await User.findById(userId).lean();
   }

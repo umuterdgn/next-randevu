@@ -96,7 +96,7 @@ export const createService = async (business_id, payload) => {
 
   // Feature gating check for is_online
   if (payload.is_online === true) {
-    const canUseOnline = business.plan === 'full' || business.plan === 'online' || business.extraFeatures?.onlineUnlocked;
+    const canUseOnline = ['full', 'online', 'enterprise'].includes(business.plan) || business.extraFeatures?.onlineUnlocked;
     if (!canUseOnline) {
       throw createError("Bu özellik mevcut paketinizde bulunmamaktadır. Lütfen paketinizi yükseltin.", 403);
     }
@@ -111,7 +111,7 @@ export const updateService = async (business_id, serviceId, payload) => {
     const business = await Business.findOne({ business_id });
     if (!business) throw createError("Business not found", 404);
 
-    const canUseOnline = business.plan === 'full' || business.plan === 'online' || business.extraFeatures?.onlineUnlocked;
+    const canUseOnline = ['full', 'online', 'enterprise'].includes(business.plan) || business.extraFeatures?.onlineUnlocked;
     if (!canUseOnline) {
       throw createError("Bu özellik mevcut paketinizde bulunmamaktadır. Lütfen paketinizi yükseltin.", 403);
     }
@@ -162,7 +162,8 @@ export const getAppointments = async (business_id, filters = {}) => {
   let appointmentsQuery = Appointment.find(query).populate("service_id").populate("customer_id").sort({ starts_at: 1 });
 
   if (search) {
-    const searchRegex = new RegExp(search, "i");
+    const escapedSearch = String(search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const searchRegex = new RegExp(escapedSearch, "i");
     appointmentsQuery = appointmentsQuery.populate({
       path: "customer_id",
       match: { name: searchRegex },
@@ -201,11 +202,11 @@ export const createAppointment = async (business_id, payload) => {
     if (!customer) throw createError("Customer not found", 404);
 
     const start = new Date(starts_at);
-    const end = ends_at ? new Date(ends_at) : new Date(start.getTime() + service.duration_minutes * 60000);
+    const end = ends_at ? new Date(ends_at) : new Date(start.getTime() + (service.duration || 30) * 60000);
 
     const overlap = await Appointment.findOne({
       business_id,
-      status: { $in: ["pending", "approved"] },
+      status: { $in: ["pending", "approved", "confirmed", "blocked"] },
       starts_at: { $lt: end },
       ends_at: { $gt: start },
     });
@@ -214,6 +215,7 @@ export const createAppointment = async (business_id, payload) => {
     const appointment = await Appointment.create({
       business_id,
       customer_id,
+      customer_phone: customer.phone || "",
       service_id,
       starts_at: start,
       ends_at: end,

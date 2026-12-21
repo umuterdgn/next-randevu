@@ -30,6 +30,7 @@ const appointmentSchema = new mongoose.Schema(
       default: "unpaid",
     },
     meet_url: { type: String, default: "" },
+    reminder_sent: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

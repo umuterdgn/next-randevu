@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 import AppLayout from "../layouts/AppLayout";
 import { useAuth } from "../context/AuthContext";
+import { useBranchContext } from "../context/BranchContext";
 import api from "../api/client";
 import Card from "../components/Card";
 import FinanceComponent from "../components/FinanceComponent";
@@ -62,6 +63,7 @@ const statusClasses = {
 
 export default function BusinessPage() {
   const { user } = useAuth();
+  const { selectedBranch: activeBranch } = useBranchContext();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -81,9 +83,11 @@ export default function BusinessPage() {
                 ? "inventory"
                 : location.pathname.includes("staff")
                   ? "staff"
-                  : location.pathname.includes("settings")
-                    ? "settings"
-                    : "dashboard";
+                  : location.pathname.includes("branches")
+                    ? "branches"
+                    : location.pathname.includes("settings")
+                      ? "settings"
+                      : "dashboard";
 
   const handleTabChange = (tab) => {
     if (tab === "dashboard") navigate("/business");
@@ -372,11 +376,17 @@ export default function BusinessPage() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [activeBranch?.business_id]);
+
+  useEffect(() => {
+    if (activeTab === "branches") {
+      loadBranches();
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     loadAppointments();
-  }, [selectedDate, searchTerm, statusFilter]);
+  }, [selectedDate, searchTerm, statusFilter, activeBranch?.business_id]);
 
   const handleBlockTime = async (e) => {
     e.preventDefault();
@@ -558,7 +568,7 @@ export default function BusinessPage() {
       });
 
       if (response.data.googleAuthUrl) {
-        toast.info("Google Calendar bağlantısı için yönlendiriliyorsunuz...");
+        toast("Google Calendar bağlantısı için yönlendiriliyorsunuz...");
         window.location.href = response.data.googleAuthUrl;
         return;
       }
@@ -648,21 +658,22 @@ export default function BusinessPage() {
     }
     try {
       setSearchingCustomer(true);
-      const { data } = await api.get(`/business/customers?phone=${walkInPhone}`);
-      if (data.success && data.customers && data.customers.length > 0) {
-        setWalkInCustomer(data.customers[0]);
+      const { data } = await api.get(`/business/customers?phone=${encodeURIComponent(walkInPhone)}`);
+      const matchedList = Array.isArray(data) ? data : data?.customers || [];
+      if (matchedList.length > 0) {
+        setWalkInCustomer(matchedList[0]);
         setWalkInNewCustomer({ name: "", phone: "" });
         toast.success("Müşteri bulundu!");
       } else {
         setWalkInCustomer(null);
         setWalkInNewCustomer({ name: "", phone: walkInPhone });
-        toast.info("Müşteri bulunamadı. Yeni müşteri kaydedilecek.");
+        toast("Müşteri bulunamadı. Yeni müşteri kaydedilecek.");
       }
     } catch (error) {
       console.error("Customer search error:", error);
       setWalkInCustomer(null);
       setWalkInNewCustomer({ name: "", phone: walkInPhone });
-      toast.info("Müşteri bulunamadı. Yeni müşteri kaydedilecek.");
+      toast("Müşteri bulunamadı. Yeni müşteri kaydedilecek.");
     } finally {
       setSearchingCustomer(false);
     }
@@ -684,9 +695,8 @@ export default function BusinessPage() {
       // Create new customer if not found
       if (!customerId) {
         const { data: newCustomerData } = await api.post("/business/customers", walkInNewCustomer);
-        if (newCustomerData.success) {
-          customerId = newCustomerData.customer._id;
-        } else {
+        customerId = newCustomerData?._id || newCustomerData?.customer?._id;
+        if (!customerId) {
           throw new Error("Müşteri oluşturulamadı.");
         }
       }
@@ -809,7 +819,7 @@ export default function BusinessPage() {
       return;
     }
 
-    const nxaDomain = process.env.REACT_APP_NXA_DOMAIN || "https://nxa.example.com";
+    const nxaDomain = import.meta.env.VITE_NXA_DOMAIN || "https://nxa.com.tr";
     const redirectUrl = `${nxaDomain}/sso?auth_token=${token}&redirect_to=/checkout?productId=ai_token_${amount}`;
     
     window.location.href = redirectUrl;
@@ -822,7 +832,7 @@ export default function BusinessPage() {
       return;
     }
 
-    const nxaDomain = process.env.REACT_APP_NXA_DOMAIN || "https://nxa.example.com";
+    const nxaDomain = import.meta.env.VITE_NXA_DOMAIN || "https://nxa.com.tr";
     const redirectUrl = `${nxaDomain}/sso?auth_token=${token}&redirect_to=/checkout?productId=plan_${plan}`;
     
     window.location.href = redirectUrl;
@@ -923,7 +933,7 @@ export default function BusinessPage() {
                       );
                       return;
                     }
-                    const link = `https://tamvaktinde.com.tr/${dash.slug}`;
+                    const link = `${window.location.origin}/${dash.slug}`;
                     await navigator.clipboard.writeText(link);
                     toast.success("Bağlantı kopyalandı: " + link);
                   } catch (err) {
@@ -1032,6 +1042,7 @@ export default function BusinessPage() {
               Servisler (Hizmetler)
             </h3>
             <form
+              key={editingStaff?._id || "new-staff"}
               className="mb-4 flex flex-col gap-3"
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -1200,6 +1211,7 @@ export default function BusinessPage() {
                 const canUseOnline =
                   dash?.plan === "full" ||
                   dash?.plan === "online" ||
+                  dash?.plan === "enterprise" ||
                   dash?.extraFeatures?.onlineUnlocked;
                 return (
                   <div
@@ -1301,6 +1313,7 @@ export default function BusinessPage() {
               Personeller ve Bayiler
             </h3>
             <form
+              key={editingStaff?._id || "new-staff"}
               className="mb-4 flex flex-col gap-3"
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -2359,7 +2372,7 @@ export default function BusinessPage() {
                         </div>
                       )}
                       <div className="flex items-center gap-2 text-slate-600">
-                        <Calendar className="w-4 h-4 text-slate-400" />
+                        <CalendarDays className="w-4 h-4 text-slate-400" />
                         {new Date(branch.createdAt).toLocaleDateString("tr-TR")}
                       </div>
                     </div>
@@ -2970,17 +2983,17 @@ export default function BusinessPage() {
                       Mevcut Paket
                     </p>
                     <p className="text-sm text-slate-600">
-                      {dash?.plan === 'full' ? 'Full Paket' : dash?.plan === 'online' ? 'Online Paket' : 'Fiziksel Paket'}
+                      {dash?.plan === 'enterprise' ? 'Enterprise Paket' : dash?.plan === 'full' ? 'Full Paket' : dash?.plan === 'online' ? 'Online Paket' : 'Fiziksel Paket'}
                     </p>
                   </div>
                   <div className="px-3 py-1 bg-violet-600 text-white text-sm font-semibold rounded-full">
-                    {dash?.plan === 'full' ? 'Full' : dash?.plan === 'online' ? 'Online' : 'Fiziksel'}
+                    {dash?.plan === 'enterprise' ? 'Enterprise' : dash?.plan === 'full' ? 'Full' : dash?.plan === 'online' ? 'Online' : 'Fiziksel'}
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
                   <button
-                    onClick={() => handleUpgradePlan('fiziksel')}
-                    disabled={dash?.plan === 'fiziksel'}
+                    onClick={() => handleUpgradePlan('physical')}
+                    disabled={dash?.plan === 'physical'}
                     className="p-3 bg-white border-2 border-violet-200 hover:border-violet-400 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <div className="text-sm font-semibold text-violet-700">Fiziksel</div>
@@ -3745,6 +3758,7 @@ export default function BusinessPage() {
             const canUseOnline =
               dash?.plan === "full" ||
               dash?.plan === "online" ||
+              dash?.plan === "enterprise" ||
               dash?.extraFeatures?.onlineUnlocked;
             return (
               <div

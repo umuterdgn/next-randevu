@@ -11,7 +11,16 @@ export const useBranchContext = () => {
 };
 
 export const BranchProvider = ({ children }) => {
-  const [selectedBranch, setSelectedBranch] = useState(null);
+  const [selectedBranch, setSelectedBranchState] = useState(null);
+
+  const setSelectedBranch = (branch) => {
+    setSelectedBranchState(branch);
+    if (branch?.business_id) {
+      sessionStorage.setItem("selectedBranchId", branch.business_id);
+    } else {
+      sessionStorage.removeItem("selectedBranchId");
+    }
+  };
 
   const value = {
     selectedBranch,

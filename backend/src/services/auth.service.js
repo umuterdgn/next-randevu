@@ -6,18 +6,24 @@ import bcrypt from "bcryptjs";
 
 // 1. Normal Kullanıcı (Owner / Business) Girişi
 export const loginUser = async ({ email, password }) => {
-  const user = await User.findOne({ email }).select("+password");
+  const normalizedEmail = String(email || "").toLowerCase().trim();
+  const user = await User.findOne({ email: normalizedEmail }).select("+password");
 
   if (!user) {
-    console.error(`[LOGIN ERROR] Kullanıcı bulunamadı: ${email}`);
+    console.error(`[LOGIN ERROR] Kullanıcı bulunamadı: ${normalizedEmail}`);
     throw createError("E-posta veya şifre hatalı!", 401);
+  }
+
+  if (!user.is_active) {
+    console.error(`[LOGIN ERROR] Kullanıcı hesabı pasif: ${normalizedEmail}`);
+    throw createError("Hesabınız pasif durumda. Lütfen yönetici ile iletişime geçin.", 403);
   }
 
   // user.comparePassword riskli metodunu çöpe attık, doğrudan bcrypt kullanıyoruz!
   const isMatch = await bcrypt.compare(password, user.password);
 
   if (!isMatch) {
-    console.error(`[LOGIN ERROR] Şifre eşleşmedi: ${email}`);
+    console.error(`[LOGIN ERROR] Şifre eşleşmedi: ${normalizedEmail}`);
     throw createError("E-posta veya şifre hatalı!", 401);
   }
 

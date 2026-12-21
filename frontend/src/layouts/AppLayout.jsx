@@ -25,9 +25,11 @@ export default function AppLayout({ children }) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  const isBusinessRole = ["business", "business_admin", "business_owner", "admin", "cashier"].includes(user?.role);
+
   useEffect(() => {
     const fetchBusinessData = async () => {
-      if (user?.role === "business" || user?.role === "business_owner") {
+      if (isBusinessRole) {
         try {
           const response = await api.get("/business/settings");
           setBusinessData(response.data);
@@ -41,7 +43,7 @@ export default function AppLayout({ children }) {
       }
     };
     fetchBusinessData();
-  }, [user]);
+  }, [user, isBusinessRole]);
 
   useEffect(() => {
     const fetchBranches = async () => {
@@ -60,7 +62,7 @@ export default function AppLayout({ children }) {
   }, [businessData]);
 
   // Show paywall if business is inactive or payment pending
-  if (!loadingBusiness && (user?.role === "business" || user?.role === "business_owner")) {
+  if (!loadingBusiness && isBusinessRole) {
     if (businessData && (businessData.is_active === false || businessData.payment_status === "pending")) {
       return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">

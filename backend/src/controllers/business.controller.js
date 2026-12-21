@@ -23,8 +23,9 @@ import { Service } from "../models/Service.js";
 import { Staff } from "../models/Staff.js";
 import { User } from "../models/User.js";
 import { Product } from "../models/Product.js";
+import { RewardCode } from "../models/RewardCode.js";
+import { signToken } from "../utils/jwt.js";
 import crypto from "crypto";
-import axios from "axios";
 
 export const dashboard = async (req, res) => {
   const data = await getDashboardStats(req.business_id);
@@ -99,10 +100,22 @@ export const deleteServiceController = async (req, res) => {
 };
 
 export const listCustomers = async (req, res) => {
+  const { phone } = req.query;
+  if (phone) {
+    const cleanPhone = String(phone).replace(/\D/g, "");
+    const variants = [
+      String(phone).trim(),
+      cleanPhone,
+      cleanPhone.startsWith("0") ? "90" + cleanPhone.substring(1) : cleanPhone,
+      cleanPhone.startsWith("90") ? "0" + cleanPhone.substring(2) : cleanPhone,
+    ].filter(Boolean);
+    const matched = await Customer.find({
+      business_id: req.business_id,
+      phone: { $in: variants },
+    }).sort({ createdAt: -1 });
+    return res.json(matched);
+  }
   const data = await getCustomers(req.business_id);
-  // DÜZELTİLDİ: $or tuzağı kaldırıldı, sadece business_id arıyoruz
-  const business = await Business.findOne({ business_id: req.business_id });
-  const reward_threshold = business?.reward_threshold || 10;
   res.json(data);
 };
 
@@ -151,8 +164,12 @@ export const addAppointment = async (req, res) => {
     const business = await Business.findOne({ business_id: req.business_id });
 
     if (customer?.phone && business) {
-      const appointmentDate = new Date(data.date).toLocaleDateString("tr-TR");
-      const appointmentTime = data.time || "";
+      const startObj = new Date(data.starts_at);
+      const appointmentDate = startObj.toLocaleDateString("tr-TR");
+      const appointmentTime = startObj.toLocaleTimeString("tr-TR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
 
       await sendWhatsAppNotification(
         customer.phone,
@@ -186,32 +203,40 @@ export const addAppointment = async (req, res) => {
 };
 
 export const patchAppointmentStatus = async (req, res) => {
-  const oldAppointment = await Appointment.findById(req.params.id);
+  const oldAppointment = await Appointment.findOne({
+    _id: req.params.id,
+    business_id: req.business_id,
+  });
+  if (!oldAppointment) {
+    return res.status(404).json({ message: "Randevu bulunamadı" });
+  }
+
   const data = await updateAppointmentStatus(
     req.business_id,
     req.params.id,
     req.body.status,
   );
 
-  if (
-    req.body.status === "completed" &&
-    oldAppointment.status !== "completed"
-  ) {
+  const newlyCompleted =
+    req.body.status === "completed" && oldAppointment.status !== "completed";
+
+  if (newlyCompleted) {
     // Update customer loyalty points - use business_id to ensure correct customer
-    const customer = await Customer.findOneAndUpdate(
-      { _id: data.customer_id, business_id: req.business_id },
-      { $inc: { loyalty_points: 1, visit_count: 1 } },
-      { new: true },
-    );
-    console.log(
-      "DEBUG: Customer loyalty points updated:",
-      customer?.loyalty_points,
-    );
+    if (data.customer_id) {
+      const customer = await Customer.findOneAndUpdate(
+        { _id: data.customer_id, business_id: req.business_id },
+        { $inc: { loyalty_points: 1, visit_count: 1 } },
+        { new: true },
+      );
+      console.log(
+        "DEBUG: Customer loyalty points updated:",
+        customer?.loyalty_points,
+      );
+    }
 
     // Auto-deduct stock for consumed products
     try {
-      const { Service } = await import("../models/Service.js");
-      const serviceDetails = await Service.findById(data.service_id);
+      const serviceDetails = data.service_id ? await Service.findById(data.service_id) : null;
 
       if (serviceDetails && serviceDetails.consumed_products && serviceDetails.consumed_products.length > 0) {
         for (const item of serviceDetails.consumed_products) {
@@ -227,10 +252,18 @@ export const patchAppointmentStatus = async (req, res) => {
     }
   }
 
-  // Handle payment_status and Cari accounting
-  if (req.body.status === "completed" && req.body.payment_status) {
-    const service = await Service.findById(data.service_id);
-    const amount = service ? service.price : 0;
+  // Handle payment_status and Cari accounting (only once on completion to prevent double-billing)
+  if (newlyCompleted && req.body.payment_status && data.customer_id) {
+    const primaryService = data.service_id ? await Service.findById(data.service_id) : null;
+    const extraServices =
+      data.services && data.services.length > 0
+        ? await Service.find({ _id: { $in: data.services } })
+        : [];
+    const extraTotal = extraServices
+      .filter((s) => !primaryService || s._id.toString() !== primaryService._id.toString())
+      .reduce((sum, s) => sum + (s.price || 0), 0);
+    const amount = (primaryService?.price || 0) + extraTotal;
+    const serviceLabel = primaryService?.name || "Hizmet";
 
     if (req.body.payment_status === "unpaid" && amount > 0) {
       // Record debt to Cari
@@ -256,12 +289,12 @@ export const patchAppointmentStatus = async (req, res) => {
         date: new Date(),
         amount,
         type: "debt",
-        description: `Randevu ödemesi - ${service?.name || "Hizmet"}`,
+        description: `Randevu ödemesi - ${serviceLabel}`,
         remaining_amount: amount,
       });
       await cari.save();
     } else if (req.body.payment_status === "paid" && amount > 0) {
-      // Handle immediate cash payment - record both debt and payment
+      // Handle immediate payment - record debt (fully settled) and payment
       let cari = await Cari.findOne({
         business_id: req.business_id,
         entity_type: "customer",
@@ -279,14 +312,14 @@ export const patchAppointmentStatus = async (req, res) => {
         });
       }
 
-      // Record debt
+      // Record debt with remaining_amount: 0 since it is paid immediately
       cari.total_debt += amount;
       cari.transactions.push({
         date: new Date(),
         amount,
         type: "debt",
-        description: `Randevu ödemesi - ${service?.name || "Hizmet"}`,
-        remaining_amount: amount,
+        description: `Randevu ödemesi - ${serviceLabel}`,
+        remaining_amount: 0,
       });
 
       // Record payment immediately
@@ -296,7 +329,7 @@ export const patchAppointmentStatus = async (req, res) => {
         date: new Date(),
         amount,
         type: "payment",
-        description: `Nakit ödeme - ${service?.name || "Hizmet"}`,
+        description: `Nakit ödeme - ${serviceLabel}`,
       });
       await cari.save();
 
@@ -305,11 +338,12 @@ export const patchAppointmentStatus = async (req, res) => {
         business_id: req.business_id,
         type: "income",
         amount,
-        description: `Randevu ödemesi - ${service?.name || "Hizmet"}`,
+        description: `Randevu ödemesi - ${serviceLabel}`,
       });
     }
 
     // Update appointment payment_status
+    data.payment_status = req.body.payment_status;
     await Appointment.findByIdAndUpdate(req.params.id, {
       payment_status: req.body.payment_status,
     });
@@ -504,10 +538,22 @@ export const addStaff = async (req, res) => {
 };
 
 export const updateStaff = async (req, res) => {
-  const { name, role, phone, email, is_active } = req.body;
+  const { name, role, phone, email, is_active, password, working_hours } = req.body;
+  const updatePayload = {};
+  if (name !== undefined) updatePayload.name = name;
+  if (role !== undefined) updatePayload.role = role;
+  if (phone !== undefined) updatePayload.phone = phone;
+  if (email !== undefined) updatePayload.email = email;
+  if (is_active !== undefined) updatePayload.is_active = is_active;
+  if (working_hours !== undefined) updatePayload.working_hours = working_hours;
+  if (password && String(password).trim().length > 0) {
+    const bcrypt = await import("bcryptjs");
+    updatePayload.password = await bcrypt.hash(String(password), 10);
+  }
+
   const staff = await Staff.findOneAndUpdate(
     { _id: req.params.id, business_id: req.business_id },
-    { name, role, phone, email, is_active },
+    updatePayload,
     { new: true, runValidators: true },
   );
   if (!staff) {
@@ -522,7 +568,7 @@ export const updateStaff = async (req, res) => {
     status_code: 200,
     ip: req.ip || "",
     user_agent: req.headers["user-agent"] || "",
-    meta: { staff_id: staff._id, name, role },
+    meta: { staff_id: staff._id, name: staff.name, role: staff.role },
   });
   res.json(staff);
 };
@@ -561,7 +607,11 @@ export const getStaffAppointments = async (req, res) => {
     };
 
     if (status) {
-      query.status = status;
+      const statusList = String(status)
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      query.status = statusList.length > 1 ? { $in: statusList } : statusList[0];
     }
 
     if (date) {
@@ -602,7 +652,7 @@ export const getStaffPerformance = async (req, res) => {
       { $match: { ...matchQuery, staff_id: { $ne: null }, status: "completed" } },
       {
         $lookup: {
-          from: "staff",
+          from: "staffs",
           localField: "staff_id",
           foreignField: "_id",
           as: "staff",
@@ -610,11 +660,22 @@ export const getStaffPerformance = async (req, res) => {
       },
       { $unwind: "$staff" },
       {
+        $lookup: {
+          from: "services",
+          localField: "service_id",
+          foreignField: "_id",
+          as: "service",
+        },
+      },
+      {
         $group: {
           _id: "$staff_id",
           staff_name: { $first: "$staff.name" },
           staff_email: { $first: "$staff.email" },
           total_appointments: { $sum: 1 },
+          total_revenue: {
+            $sum: { $ifNull: [{ $arrayElemAt: ["$service.price", 0] }, 0] },
+          },
         },
       },
       { $sort: { total_appointments: -1 } },
@@ -670,15 +731,31 @@ export const redeemReward = async (req, res) => {
         .json({ success: false, message: "Müşteri bulunamadı" });
     }
 
-    if (customer.loyalty_points < business.reward_threshold) {
-      return res.status(400).json({
-        success: false,
-        message: "Müşterinin yeterli sadakat puanı yok",
+    // If a reward_code is provided, validate and consume it
+    if (reward_code && String(reward_code).trim()) {
+      const rewardDoc = await RewardCode.findOne({
+        business_id,
+        code: String(reward_code).trim(),
+        is_used: false,
       });
+      if (!rewardDoc) {
+        return res.status(400).json({
+          success: false,
+          message: "Geçersiz veya daha önce kullanılmış ödül kodu",
+        });
+      }
+      rewardDoc.is_used = true;
+      await rewardDoc.save();
+    } else {
+      if (customer.loyalty_points < business.reward_threshold) {
+        return res.status(400).json({
+          success: false,
+          message: "Müşterinin yeterli sadakat puanı yok",
+        });
+      }
+      customer.loyalty_points -= business.reward_threshold;
+      await customer.save();
     }
-
-    customer.loyalty_points -= business.reward_threshold;
-    await customer.save();
 
     await logAudit({
       business_id: req.business_id,
@@ -829,10 +906,17 @@ export const createBusinessFromUser = async (req, res) => {
 
     user.password = undefined;
 
+    const freshToken = signToken({
+      id: user._id,
+      role: user.role,
+      business_id: user.business_id,
+    });
+
     res.status(201).json({
       success: true,
       user,
       business,
+      token: freshToken,
     });
   } catch (error) {
     console.error("Create business from user error:", error);
@@ -980,8 +1064,7 @@ export const uploadContacts = async (req, res) => {
       return res.status(400).json({ success: false, message: "Lütfen bir CSV dosyası seçin." });
     }
 
-    const fs = await import('fs');
-    const csv = await import('csv-parser');
+    const { default: csv } = await import('csv-parser');
     const { Readable } = await import('stream');
 
     const results = [];
@@ -1075,15 +1158,22 @@ export const createBranch = async (req, res) => {
       return res.status(403).json({ success: false, message: "Bu özellik sadece Enterprise paketi için kullanılabilir." });
     }
 
-    // Generate unique business_id for branch
-    const branchId = `BIZ-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    // Generate unique business_id and slug for branch
+    const branchId = `BIZ-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    const baseSlug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .trim()
+      .replace(/\s+/g, "-") || "sube";
+    const branchSlug = `${baseSlug}-${Math.random().toString(36).substring(2, 7)}`;
 
     const branch = await Business.create({
       business_id: branchId,
+      slug: branchSlug,
       parent_business_id: parentBusiness._id,
       name,
       phone,
-      email,
+      email: email || parentBusiness.email,
       city: city || "",
       address: address || "",
       sector: parentBusiness.sector,
@@ -1148,33 +1238,45 @@ export const addExtraServices = async (req, res) => {
       return res.status(400).json({ success: false, message: "Geçerli hizmet ID'leri gerekli." });
     }
 
-    const appointment = await Appointment.findById(appointmentId);
+    const appointment = await Appointment.findOne({
+      _id: appointmentId,
+      business_id: req.business_id,
+    });
     if (!appointment) {
       return res.status(404).json({ success: false, message: "Randevu bulunamadı." });
     }
 
-    // Get service details for price and duration calculation
-    const services = await Service.find({ _id: { $in: service_ids } });
+    // Get service details (tenant-scoped) for price and duration calculation
+    const services = await Service.find({
+      _id: { $in: service_ids },
+      business_id: req.business_id,
+    });
     if (services.length === 0) {
       return res.status(404).json({ success: false, message: "Hizmetler bulunamadı." });
     }
 
-    // Add new services to the services array
-    const currentServices = appointment.services || [];
-    const newServiceIds = service_ids.filter(id => !currentServices.includes(id));
-    appointment.services = [...currentServices, ...newServiceIds];
+    // Add new services to the services array (compare as strings to avoid ObjectId duplicates)
+    const currentServices = (appointment.services || []).map((id) => id.toString());
+    const validNewIds = services
+      .map((s) => s._id.toString())
+      .filter((id) => !currentServices.includes(id));
+    appointment.services = [...(appointment.services || []), ...validNewIds];
 
-    // Recalculate end time based on total duration
+    // Recalculate end time including primary service_id + extra services
+    const allServiceIds = new Set(appointment.services.map((id) => id.toString()));
+    if (appointment.service_id) {
+      allServiceIds.add(appointment.service_id.toString());
+    }
+    const allServices = await Service.find({
+      _id: { $in: Array.from(allServiceIds) },
+      business_id: req.business_id,
+    });
+
     let totalDuration = 0;
     let totalPrice = 0;
-
-    for (const serviceId of appointment.services) {
-      const service = services.find(s => s._id.toString() === serviceId.toString()) || 
-                     await Service.findById(serviceId);
-      if (service) {
-        totalDuration += service.duration || 0;
-        totalPrice += service.price || 0;
-      }
+    for (const svc of allServices) {
+      totalDuration += svc.duration || 0;
+      totalPrice += svc.price || 0;
     }
 
     // Update end time

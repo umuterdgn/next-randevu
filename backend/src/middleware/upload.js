@@ -40,3 +40,24 @@ export const upload = multer({
     }
   },
 });
+
+// CSV / Rehber yükleme için bellek tabanlı multer middleware
+export const uploadCsv = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const isCsvMime =
+      file.mimetype === "text/csv" ||
+      file.mimetype === "application/vnd.ms-excel" ||
+      file.mimetype === "text/plain" ||
+      file.mimetype === "application/octet-stream";
+    const isCsvExt = file.originalname?.toLowerCase().endsWith(".csv");
+    if (isCsvMime || isCsvExt) {
+      cb(null, true);
+    } else {
+      cb(new Error("Sadece CSV dosyaları yüklenebilir!"), false);
+    }
+  },
+});

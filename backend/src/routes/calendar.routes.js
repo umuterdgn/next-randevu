@@ -38,15 +38,18 @@ router.get("/callback", async (req, res) => {
     const oauth2Client = new google.auth.OAuth2(
       process.env.GOOGLE_CLIENT_ID,
       process.env.GOOGLE_CLIENT_SECRET,
-      process.env.GOOGLE_REDIRECT_URI,
+      process.env.GOOGLE_REDIRECT_URI || "https://tamvaktinde.com.tr/api/calendar/callback",
     );
 
     const { tokens } = await oauth2Client.getToken(code);
 
-    // DÜZELTİLDİ: $or tuzağı temizlendi
+    // DÜZELTİLDİ: $or tuzağı temizlendi ve integrations.googleCalendar aktif ediliyor
     const business = await Business.findOneAndUpdate(
       { business_id: businessId },
-      { google_calendar_tokens: tokens },
+      {
+        google_calendar_tokens: tokens,
+        "integrations.googleCalendar": true,
+      },
       { new: true },
     );
 
@@ -79,34 +82,44 @@ router.get("/:businessId/feed.ics", async (req, res) => {
 
     const appointments = await Appointment.find({
       business_id: businessId,
-      status: { $in: ["approved", "pending", "completed"] },
-    }).populate("service_id");
+      status: { $in: ["approved", "pending", "confirmed", "completed"] },
+    })
+      .populate("service_id")
+      .populate("customer_id");
 
-    const events = appointments.map((apt) => {
-      const startDate = new Date(apt.date);
-      const endDate = new Date(
-        startDate.getTime() + (apt.service_id?.duration || 30) * 60000,
-      );
+    const events = appointments
+      .filter((apt) => apt.starts_at && !isNaN(new Date(apt.starts_at).getTime()))
+      .map((apt) => {
+        const startDate = new Date(apt.starts_at);
+        const endDate = apt.ends_at
+          ? new Date(apt.ends_at)
+          : new Date(startDate.getTime() + (apt.service_id?.duration || 30) * 60000);
+        const durationMinutes = Math.max(
+          15,
+          Math.round((endDate - startDate) / 60000) || apt.service_id?.duration || 30,
+        );
+        const customerName = apt.customer_id?.name || "Müşteri";
+        const customerPhone = apt.customer_phone || apt.customer_id?.phone || "";
 
-      return {
-        start: [
-          startDate.getFullYear(),
-          startDate.getMonth() + 1,
-          startDate.getDate(),
-          startDate.getHours(),
-          startDate.getMinutes(),
-        ],
-        duration: { minutes: apt.service_id?.duration || 30 },
-        title: `${business.name} - ${apt.service_id?.name || "Randevu"}`,
-        description: `Müşteri: ${apt.customer_name}\nTelefon: ${apt.customer_phone}\nNot: ${apt.notes || ""}`,
-        location: business.address || "",
-        status: apt.status === "completed" ? "CONFIRMED" : "TENTATIVE",
-        organizer: {
-          name: business.name,
-          email: business.email || "noreply@tamvaktinde.com.tr",
-        },
-      };
-    });
+        return {
+          start: [
+            startDate.getFullYear(),
+            startDate.getMonth() + 1,
+            startDate.getDate(),
+            startDate.getHours(),
+            startDate.getMinutes(),
+          ],
+          duration: { minutes: durationMinutes },
+          title: `${business.name} - ${apt.service_id?.name || apt.service_type || "Randevu"}`,
+          description: `Müşteri: ${customerName}\nTelefon: ${customerPhone}\nNot: ${apt.note || ""}`,
+          location: business.address || "",
+          status: apt.status === "completed" ? "CONFIRMED" : "TENTATIVE",
+          organizer: {
+            name: business.name,
+            email: business.email || "noreply@tamvaktinde.com.tr",
+          },
+        };
+      });
 
     const { error, value } = createEvents(events);
     if (error) return res.status(500).send("Error creating calendar feed");
@@ -126,7 +139,9 @@ router.get("/appointment/:id/download.ics", async (req, res) => {
   try {
     const { id } = req.params;
 
-    const appointment = await Appointment.findById(id).populate("service_id");
+    const appointment = await Appointment.findById(id)
+      .populate("service_id")
+      .populate("customer_id");
     if (!appointment) return res.status(404).send("Appointment not found");
 
     // DÜZELTİLDİ: $or tuzağı temizlendi
@@ -136,10 +151,19 @@ router.get("/appointment/:id/download.ics", async (req, res) => {
     if (!business) return res.status(404).send("Business not found");
 
     const service = appointment.service_id;
-    const startDate = new Date(appointment.date);
-    const endDate = new Date(
-      startDate.getTime() + (service?.duration || 30) * 60000,
+    const startDate = new Date(appointment.starts_at);
+    if (isNaN(startDate.getTime())) {
+      return res.status(400).send("Invalid appointment date");
+    }
+    const endDate = appointment.ends_at
+      ? new Date(appointment.ends_at)
+      : new Date(startDate.getTime() + (service?.duration || 30) * 60000);
+    const durationMinutes = Math.max(
+      15,
+      Math.round((endDate - startDate) / 60000) || service?.duration || 30,
     );
+    const customerName = appointment.customer_id?.name || "Müşteri";
+    const customerPhone = appointment.customer_phone || appointment.customer_id?.phone || "";
 
     const event = {
       start: [
@@ -149,9 +173,9 @@ router.get("/appointment/:id/download.ics", async (req, res) => {
         startDate.getHours(),
         startDate.getMinutes(),
       ],
-      duration: { minutes: service?.duration || 30 },
-      title: `${business.name} - ${service?.name || "Randevu"}`,
-      description: `Müşteri: ${appointment.customer_name}\nTelefon: ${appointment.customer_phone}\nNot: ${appointment.notes || ""}`,
+      duration: { minutes: durationMinutes },
+      title: `${business.name} - ${service?.name || appointment.service_type || "Randevu"}`,
+      description: `Müşteri: ${customerName}\nTelefon: ${customerPhone}\nNot: ${appointment.note || ""}`,
       location: business.address || "",
       status: appointment.status === "completed" ? "CONFIRMED" : "TENTATIVE",
       organizer: {

@@ -104,11 +104,19 @@ const AppointmentTrackingPage = () => {
   };
 
   const handleReschedule = async () => {
+    if (!rescheduleDate || !rescheduleTime) {
+      alert("Lütfen yeni tarih ve saat seçin.");
+      return;
+    }
     setIsRescheduling(true);
     try {
+      const startObj = new Date(`${rescheduleDate}T${rescheduleTime}:00`);
+      const durationMinutes = data?.service?.duration || 30;
+      const endObj = new Date(startObj.getTime() + durationMinutes * 60000);
+
       const response = await api.patch(`/booking/track/${id}/update`, {
-        starts_at: `${rescheduleDate}T${rescheduleTime}:00.000Z`,
-        ends_at: `${rescheduleDate}T${rescheduleTime}:00.000Z`
+        starts_at: startObj.toISOString(),
+        ends_at: endObj.toISOString(),
       });
 
       if (response.data.success) {

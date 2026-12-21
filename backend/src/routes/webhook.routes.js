@@ -16,25 +16,15 @@ router.get("/whatsapp", (req, res) => {
   const token = req.query["hub.verify_token"];
   const challenge = req.query["hub.challenge"];
 
-  console.log("=== DEBUG: Webhook Verification Request ===");
-  console.log("DEBUG: hub.mode:", mode);
-  console.log("DEBUG: hub.verify_token:", token);
-  console.log("DEBUG: hub.challenge:", challenge);
-  console.log("DEBUG: process.env.WA_VERIFY_TOKEN:", process.env.WA_VERIFY_TOKEN);
-
-  // Verify the token from .env - fallback to hardcoded if env not loaded
-  const verifyToken = process.env.WA_VERIFY_TOKEN || "nexa_secret_token_2026";
-
-  console.log("DEBUG: Using verifyToken:", verifyToken);
-  console.log("DEBUG: Token comparison:", token, "==", verifyToken, "=", token === verifyToken);
+  const verifyToken = process.env.WA_VERIFY_TOKEN;
+  if (!verifyToken) {
+    console.error("❌ WA_VERIFY_TOKEN environment variable is not set");
+    return res.sendStatus(500);
+  }
 
   if (mode === "subscribe" && token === verifyToken) {
-    console.log("DEBUG: Webhook verified successfully");
     res.status(200).send(challenge);
   } else {
-    console.log("DEBUG: Webhook verification failed");
-    console.log("DEBUG: Mode check:", mode === "subscribe");
-    console.log("DEBUG: Token check:", token === verifyToken);
     res.sendStatus(403);
   }
 });
@@ -64,6 +54,11 @@ router.post("/whatsapp", async (req, res) => {
     const phoneNumber = message.from;
     const messageText = message.text?.body;
 
+    if (!messageText || typeof messageText !== "string") {
+      console.log("DEBUG: Ignoring non-text WhatsApp message type:", message.type);
+      return res.status(200).json({ status: "received" });
+    }
+
     console.log("📩 Yeni Mesaj:");
     console.log("Telefon:", phoneNumber);
     console.log("Mesaj:", messageText);
@@ -89,7 +84,12 @@ router.post("/whatsapp", async (req, res) => {
     }
 
     // İşletmeyi bul (multi-tenant) - gelen phone_number_id ile
-    const business = await Business.findOne({ whatsapp_phone_number_id: incomingPhoneId });
+    const business = await Business.findOne({
+      $or: [
+        { whatsapp_phone_number_id: incomingPhoneId },
+        { wa_phone_number_id: incomingPhoneId },
+      ],
+    });
     console.log("🏢 İşletme:", business?.name || "Bulunamadı");
 
     // Hata Yönetimi: İşletme bulunamazsa sessizce 200 OK dön
@@ -100,7 +100,7 @@ router.post("/whatsapp", async (req, res) => {
 
     // Dinamik Token ve Phone ID kullanımı
     const whatsappToken = business.whatsapp_token;
-    const phoneNumberId = business.whatsapp_phone_number_id;
+    const phoneNumberId = business.whatsapp_phone_number_id || business.wa_phone_number_id;
 
     if (!whatsappToken || !phoneNumberId) {
       console.error("❌ İşletme WhatsApp bilgileri eksik:", business.name);
@@ -110,7 +110,8 @@ router.post("/whatsapp", async (req, res) => {
     // WhatsApp Kill Switch Check
     if (!business.integrations?.whatsappEnabled) {
       console.log("🚫 WhatsApp entegrasyonu kapalı - Kill Switch aktif");
-      const replyText = `Merhaba! 🤖 Şu an WhatsApp üzerinden otomatik randevu hizmetimiz geçici olarak kapalıdır. Tüm randevu alma, iptal ve hizmetlerimizi görüntüleme işlemleri için lütfen web sitemizi ziyaret edin: https://tamvaktinde.com.tr/booking/${business.slug}`;
+      const frontendUrl = (process.env.FRONTEND_URL || "https://tamvaktinde.com.tr").replace(/\/$/, "");
+      const replyText = `Merhaba! 🤖 Şu an WhatsApp üzerinden otomatik randevu hizmetimiz geçici olarak kapalıdır. Tüm randevu alma, iptal ve hizmetlerimizi görüntüleme işlemleri için lütfen web sitemizi ziyaret edin: ${frontendUrl}/${business.slug}`;
 
       await axios.post(
         `https://graph.facebook.com/v19.0/${phoneNumberId}/messages`,
@@ -175,7 +176,7 @@ router.post("/nxa-billing", async (req, res) => {
     const webhookSecret = req.headers["x-nxa-webhook-secret"];
     const expectedSecret = process.env.NXA_WEBHOOK_SECRET;
 
-    if (!webhookSecret || webhookSecret !== expectedSecret) {
+    if (!expectedSecret || !webhookSecret || webhookSecret !== expectedSecret) {
       console.error("❌ Invalid webhook secret received");
       return res.status(403).json({ success: false, message: "Unauthorized" });
     }
@@ -211,13 +212,14 @@ router.post("/nxa-billing", async (req, res) => {
         return res.status(400).json({ success: false, message: "Plan required" });
       }
 
-      const validPlans = ['physical', 'online', 'full', 'fiziksel'];
-      if (!validPlans.includes(plan)) {
+      const normalizedPlan = plan === 'fiziksel' ? 'physical' : plan;
+      const validPlans = ['physical', 'online', 'full', 'enterprise'];
+      if (!validPlans.includes(normalizedPlan)) {
         console.error("❌ Invalid plan:", plan);
         return res.status(400).json({ success: false, message: "Invalid plan" });
       }
 
-      business.plan = plan;
+      business.plan = normalizedPlan;
       await business.save();
 
       console.log(`✅ Plan upgraded to: ${plan} for business ${business_id}`);

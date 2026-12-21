@@ -7,7 +7,7 @@ const staffSchema = new mongoose.Schema(
     role: { type: String, enum: ["staff", "dealer", "cashier"], required: true },
     phone: { type: String },
     email: { type: String },
-    password: { type: String, required: true },
+    password: { type: String, required: true, select: false },
     working_hours: [
       {
         day: { type: String, enum: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], required: true },
