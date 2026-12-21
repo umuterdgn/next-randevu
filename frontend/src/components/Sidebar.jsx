@@ -29,7 +29,7 @@ const Item = ({ to, label, icon: Icon, collapsed, onNavigate, requiresFull, requ
   const handleClick = (e) => {
     if (isLocked) {
       e.preventDefault();
-      toast.error("Personel Yönetimi özelliği yalnızca Full Paket'te mevcuttur. Paket yüksetmek için lütfen Ayarlar sayfasını ziyaret edin.");
+      toast.error("Personel Yönetimi özelliği yalnızca Full ve Enterprise paketlerinde mevcuttur. Paket yükseltmek için Ayarlar sayfasını ziyaret edin.");
       return;
     }
     if (isEnterpriseLocked) {
@@ -87,24 +87,24 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
   };
 
   const ownerMenu = [
-    { to: "/owner", label: "Owner Dashboard", icon: LayoutDashboard },
-    { to: "/owner/applications", label: "Applications", icon: Sparkles },
-    { to: "/owner/businesses", label: "Businesses", icon: Building2 },
+    { to: "/owner", label: "Genel Bakış", icon: LayoutDashboard },
+    { to: "/owner/applications", label: "Başvurular", icon: Sparkles },
+    { to: "/owner/businesses", label: "İşletmeler", icon: Building2 },
     { to: "/owner/agents", label: "Bayiler", icon: Users },
     { to: "/owner/sales", label: "Satışlar", icon: DollarSign },
   ];
 
   const bizMenu = [
-    { to: "/business", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/business/services", label: "Services", icon: Briefcase },
-    { to: "/business/customers", label: "Customers", icon: Users },
-    { to: "/business/appointments", label: "Appointments", icon: CalendarDays },
+    { to: "/business", label: "Özet", icon: LayoutDashboard },
+    { to: "/business/services", label: "Hizmetler", icon: Briefcase },
+    { to: "/business/customers", label: "Müşteriler", icon: Users },
+    { to: "/business/appointments", label: "Randevular", icon: CalendarDays },
     { to: "/business/staff", label: "Personel Yönetimi", icon: Users, requiresFull: true },
     { to: "/business/branches", label: "Şubelerim", icon: Building2, requiresEnterprise: true },
-    { to: "/business/finance", label: "Finance", icon: DollarSign },
+    { to: "/business/finance", label: "Finans", icon: DollarSign },
     { to: "/business/cari", label: "Cari Hesaplar", icon: Wallet },
     { to: "/business/inventory", label: "Stok Yönetimi", icon: Package },
-    { to: "/business/campaigns", label: "AI Campaigns", icon: Megaphone },
+    { to: "/business/campaigns", label: "AI Kampanyalar", icon: Megaphone },
     { to: "/business/settings", label: "Ayarlar", icon: Settings },
   ];
 
@@ -133,7 +133,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
       >
         <div className="mb-6 flex items-center justify-between">
           <p className={`text-sm font-semibold text-slate-500 truncate whitespace-nowrap ${collapsed ? "md:hidden" : "block"}`}>
-            Navigation
+            Menü
           </p>
           <button className="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 md:hidden shrink-0" onClick={() => setMobileOpen(false)}>
             <X className="h-4 w-4" />

@@ -274,7 +274,7 @@ export default function LandingPage() {
                 <p className="text-slate-600 text-sm">Büyük işletmeler için kapsamlı</p>
               </div>
               <div className="mb-8">
-                <span className="text-4xl font-bold text-slate-900">₺20000</span>
+                <span className="text-4xl font-bold text-slate-900 tabular-nums">₺20.000</span>
                 <span className="text-slate-600">/yıl</span>
               </div>
               <ul className="space-y-4 mb-8">
@@ -326,7 +326,7 @@ export default function LandingPage() {
               </div>
             </div>
             <p className="text-slate-400 text-sm">
-              © 2024 TamVaktinde. Tüm hakları saklıdır.
+              © 2026 TamVaktinde. Tüm hakları saklıdır.
             </p>
           </div>
         </div>

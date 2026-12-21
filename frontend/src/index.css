@@ -12,46 +12,180 @@
   --color-nxa-800: #212529;
   --color-nxa-900: #0d0d0d;
   --color-nxa-950: #000000;
+  --color-ios-bg: #f2f2f7;
+  --color-ios-blue: #007aff;
+  --color-ios-indigo: #5856d6;
 }
 
-body {
-  @apply bg-slate-100 text-slate-800 antialiased;
+@layer base {
+  html {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-[#F2F2F7] text-slate-900 antialiased md:bg-slate-100 md:text-slate-800;
+    overscroll-behavior-y: none;
+  }
+
+  /* Crisp aligned numbers for prices, KPIs, and clocks */
+  .tabular-nums,
+  [data-numeric="true"] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* iOS Authentic Spring Animations */
+@keyframes iosSheetUp {
+  0% {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes iosSpringZoom {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes iosFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes iosPageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosTabPop {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-ios-sheet {
+  animation: iosSheetUp 0.38s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.animate-ios-zoom {
+  animation: iosSpringZoom 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.animate-ios-fade {
+  animation: iosFadeIn 0.22s ease-out forwards;
+}
+
+.animate-ios-page {
+  animation: iosPageEnter 0.34s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.animate-ios-tab-pop {
+  animation: iosTabPop 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.25) forwards;
+}
+
+/* Safe-area inset helpers for notched iPhones */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+/* iOS Frosted Glass Surface */
+.ios-glass {
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+}
+
+.ios-glass-canvas {
+  background: rgba(242, 242, 247, 0.84);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+}
+
+/* iOS Tactile Spring Press */
+.ios-press {
+  transition: transform 0.16s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.16s ease, opacity 0.16s ease;
+}
+.ios-press:active {
+  transform: scale(0.97);
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm shadow-slate-200/70 transition-all duration-300 hover:shadow-md;
+    @apply rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 md:rounded-2xl md:border-slate-200/80 md:p-5 md:shadow-sm md:shadow-slate-200/70 md:hover:shadow-md;
   }
 
   .input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none transition duration-200 placeholder:text-slate-400 focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100;
+    @apply w-full rounded-[14px] border border-black/[0.08] bg-white px-3.5 py-3 text-[15px] text-slate-900 outline-none transition duration-200 placeholder:text-slate-400 focus:border-[#007AFF] focus:ring-4 focus:ring-[#007AFF]/15 md:rounded-xl md:border-slate-200 md:text-sm md:focus:border-indigo-400 md:focus:ring-indigo-100;
   }
 
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-3 text-sm font-medium transition duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] px-4 py-3 text-[15px] font-semibold transition duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:text-sm md:font-medium;
   }
 
   .btn-primary {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-medium text-white transition duration-200 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-[#007AFF] px-4 py-3 text-[15px] font-semibold text-white shadow-sm transition duration-200 hover:bg-[#0066D6] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:bg-indigo-600 md:text-sm md:font-medium md:hover:bg-indigo-700;
   }
 
   .btn-dark {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white transition duration-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-slate-900 px-4 py-3 text-[15px] font-semibold text-white transition duration-200 hover:bg-slate-800 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:text-sm md:font-medium;
   }
 
   .btn-soft {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700 transition duration-200 hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-black/[0.05] px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-black/[0.08] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:bg-slate-100 md:text-sm md:text-slate-700 md:hover:bg-slate-200;
   }
 
   .btn-secondary {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition duration-200 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] border border-black/[0.08] bg-white px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-slate-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:border-slate-200 md:text-sm md:text-slate-700;
   }
 
   .btn-success {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-medium text-white transition duration-200 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-[#34C759] px-4 py-3 text-[15px] font-semibold text-white transition duration-200 hover:bg-[#2DB24E] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:rounded-xl md:bg-emerald-600 md:text-sm md:font-medium md:hover:bg-emerald-700;
   }
 
   .badge {
-    @apply rounded-full px-2.5 py-1 text-xs font-medium;
+    @apply rounded-full px-2.5 py-1 text-xs font-semibold tracking-tight;
   }
+}
+
+/* Hide scrollbars cleanly on horizontal iOS pills */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

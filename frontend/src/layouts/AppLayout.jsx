@@ -1,11 +1,35 @@
 import { useEffect, useState } from "react";
-import { Menu, LogOut, Clock, Building2, ChevronDown } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { LogOut, Clock, Building2, ChevronDown } from "lucide-react";
 import Sidebar from "../components/Sidebar";
+import MobileTabBar from "../components/MobileTabBar";
 import { useAuth } from "../context/AuthContext";
 import { useBranchContext } from "../context/BranchContext";
 import api from "../api/client";
 
+const ROUTE_TITLES = [
+  { match: "/owner/applications", title: "Başvurular" },
+  { match: "/owner/businesses", title: "İşletmeler" },
+  { match: "/owner/agents", title: "Bayiler" },
+  { match: "/owner/sales", title: "Satışlar" },
+  { match: "/owner/settings", title: "Ayarlar" },
+  { match: "/owner", title: "Yönetici Özeti" },
+  { match: "/business/appointments", title: "Randevular" },
+  { match: "/business/customers", title: "Müşteriler" },
+  { match: "/business/services", title: "Hizmetler" },
+  { match: "/business/finance", title: "Finans" },
+  { match: "/business/cari", title: "Cari Hesaplar" },
+  { match: "/business/inventory", title: "Stok Yönetimi" },
+  { match: "/business/campaigns", title: "AI Kampanyalar" },
+  { match: "/business/staff", title: "Personel Yönetimi" },
+  { match: "/business/branches", title: "Şubelerim" },
+  { match: "/business/settings", title: "Ayarlar" },
+  { match: "/business/quick-booking", title: "Hızlı Randevu" },
+  { match: "/business", title: "Özet" },
+];
+
 export default function AppLayout({ children }) {
+  const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, logout } = useAuth();
@@ -14,6 +38,15 @@ export default function AppLayout({ children }) {
   const [loadingBusiness, setLoadingBusiness] = useState(true);
   const [branches, setBranches] = useState([]);
   const [showBranchDropdown, setShowBranchDropdown] = useState(false);
+
+  const isBusinessRole = ["business", "business_admin", "business_owner", "admin", "cashier"].includes(user?.role);
+
+  const mobilePageTitle =
+    ROUTE_TITLES.find((r) =>
+      r.match === "/business" || r.match === "/owner"
+        ? pathname === r.match
+        : pathname.startsWith(r.match)
+    )?.title || (user?.role === "owner" ? "Yönetici Paneli" : "İşletme Paneli");
 
   useEffect(() => {
     const handleResize = () => {
@@ -24,8 +57,6 @@ export default function AppLayout({ children }) {
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
-
-  const isBusinessRole = ["business", "business_admin", "business_owner", "admin", "cashier"].includes(user?.role);
 
   useEffect(() => {
     const fetchBusinessData = async () => {
@@ -47,7 +78,7 @@ export default function AppLayout({ children }) {
 
   useEffect(() => {
     const fetchBranches = async () => {
-      if (businessData?.plan === 'enterprise') {
+      if (businessData?.plan === "enterprise") {
         try {
           const response = await api.get("/business/branches");
           if (response.data.success) {
@@ -65,20 +96,17 @@ export default function AppLayout({ children }) {
   if (!loadingBusiness && isBusinessRole) {
     if (businessData && (businessData.is_active === false || businessData.payment_status === "pending")) {
       return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-8 text-center">
+        <div className="min-h-screen bg-[#F2F2F7] md:bg-gradient-to-br md:from-slate-50 md:to-slate-100 flex items-center justify-center p-4">
+          <div className="bg-white rounded-[24px] md:rounded-2xl shadow-xl max-w-lg w-full p-8 text-center animate-ios-zoom">
             <div className="w-20 h-20 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <Clock className="w-10 h-10 text-amber-600" />
             </div>
-            <h1 className="text-2xl font-bold text-slate-800 mb-3">⏳ Ödeme Bekleniyor</h1>
-            <p className="text-slate-600 mb-6 leading-relaxed">
+            <h1 className="text-2xl font-bold text-slate-900 mb-3">⏳ Ödeme Bekleniyor</h1>
+            <p className="text-slate-600 mb-6 leading-relaxed text-[15px]">
               Hesabınız başarıyla oluşturuldu ancak henüz aktif değil. Kullanıma başlamak için lütfen ödemenizi tamamlayın.
               Eğer ödeme yaptıysanız sistem birkaç dakika içinde otomatik olarak açılacaktır. Destek için bayinizle iletişime geçebilirsiniz.
             </p>
-            <button
-              onClick={logout}
-              className="w-full py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors font-medium"
-            >
+            <button onClick={logout} className="btn-soft w-full">
               Çıkış Yap
             </button>
           </div>
@@ -88,52 +116,57 @@ export default function AppLayout({ children }) {
   }
 
   return (
-    <div className="min-h-screen md:flex">
-      <Sidebar
-        collapsed={collapsed}
-        setCollapsed={setCollapsed}
-        mobileOpen={mobileOpen}
-        setMobileOpen={setMobileOpen}
-        user={user}
-        businessData={businessData}
-      />
-      <main className="flex-1 p-3 pt-4 sm:p-4 sm:pt-5 md:p-6 lg:p-8">
-        <header className="mb-6 flex items-center justify-between rounded-2xl border border-slate-200/70 bg-white/90 px-4 py-3 shadow-sm shadow-slate-200/70 backdrop-blur">
-          <div className="flex items-center gap-4">
-            <div>
-              <h1 className="text-lg font-semibold md:text-xl">
-                {user?.role === "owner" ? "SaaS Admin Panel" : "Business Panel"}
+    <div className="min-h-screen bg-[#F2F2F7] md:bg-slate-100 md:flex">
+      {/* Desktop Sidebar (hidden on mobile in favor of iOS Tab Bar) */}
+      <div className="hidden md:block">
+        <Sidebar
+          collapsed={collapsed}
+          setCollapsed={setCollapsed}
+          mobileOpen={mobileOpen}
+          setMobileOpen={setMobileOpen}
+          user={user}
+          businessData={businessData}
+        />
+      </div>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* iOS Sticky Translucent Top Bar (Mobile Only) */}
+        <header className="sticky top-0 z-30 border-b border-black/[0.06] ios-glass-canvas px-4 pb-3 pt-safe md:hidden">
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93] truncate">
+                {businessData?.name || (user?.role === "owner" ? "Tam Vaktinde SaaS" : "Tam Vaktinde")}
+              </p>
+              <h1 className="text-[22px] font-bold tracking-tight text-slate-900 truncate leading-tight">
+                {mobilePageTitle}
               </h1>
-              <p className="text-xs text-slate-500 md:text-sm">{user?.email}</p>
             </div>
-            {businessData?.plan === 'enterprise' && branches.length > 0 && (
-              <div className="relative">
-                <button
-                  onClick={() => setShowBranchDropdown(!showBranchDropdown)}
-                  className="flex items-center gap-2 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors"
-                >
-                  <Building2 className="w-4 h-4" />
-                  <span className="text-sm font-medium">
-                    {selectedBranch ? selectedBranch.name : "Tüm Şubeler"}
-                  </span>
-                  <ChevronDown className="w-4 h-4" />
-                </button>
-                {showBranchDropdown && (
-                  <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-slate-200 z-50">
-                    <div className="p-2">
+
+            <div className="flex items-center gap-2 shrink-0">
+              {businessData?.plan === "enterprise" && branches.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowBranchDropdown(!showBranchDropdown)}
+                    className="ios-press flex items-center gap-1.5 rounded-full bg-[#007AFF]/12 px-3 py-1.5 text-xs font-semibold text-[#007AFF]"
+                  >
+                    <Building2 className="h-3.5 w-3.5" />
+                    <span className="max-w-[90px] truncate">
+                      {selectedBranch ? selectedBranch.name : "Merkez"}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                  {showBranchDropdown && (
+                    <div className="absolute right-0 top-full mt-2 w-60 rounded-[18px] border border-black/[0.08] bg-white p-1.5 shadow-xl z-50 animate-ios-zoom">
                       <button
                         onClick={() => {
                           setSelectedBranch(null);
                           setShowBranchDropdown(false);
                         }}
-                        className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                          !selectedBranch ? "bg-blue-50 text-blue-700" : "hover:bg-slate-50 text-slate-700"
+                        className={`w-full text-left px-3 py-2.5 rounded-xl text-sm transition-colors ${
+                          !selectedBranch ? "bg-[#007AFF]/10 text-[#007AFF] font-semibold" : "text-slate-700"
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <Building2 className="w-4 h-4" />
-                          <span className="font-medium">Tüm Şubeler (Ana Merkez)</span>
-                        </div>
+                        Tüm Şubeler (Ana Merkez)
                       </button>
                       {branches.map((branch) => (
                         <button
@@ -142,36 +175,112 @@ export default function AppLayout({ children }) {
                             setSelectedBranch(branch);
                             setShowBranchDropdown(false);
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                          className={`w-full text-left px-3 py-2.5 rounded-xl text-sm transition-colors ${
                             selectedBranch?.business_id === branch.business_id
-                              ? "bg-blue-50 text-blue-700"
-                              : "hover:bg-slate-50 text-slate-700"
+                              ? "bg-[#007AFF]/10 text-[#007AFF] font-semibold"
+                              : "text-slate-700"
+                          }`}
+                        >
+                          {branch.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button
+                onClick={logout}
+                aria-label="Çıkış Yap"
+                className="ios-press flex h-9 w-9 items-center justify-center rounded-full bg-black/[0.06] text-slate-700"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 px-3.5 pt-3.5 pb-24 sm:px-4 md:p-6 md:pb-8 lg:p-8">
+          {/* Desktop Header */}
+          <header className="mb-6 hidden md:flex items-center justify-between rounded-2xl border border-slate-200/70 bg-white/90 px-5 py-3.5 shadow-sm shadow-slate-200/70 backdrop-blur">
+            <div className="flex items-center gap-4">
+              <div>
+                <h1 className="text-lg font-semibold text-slate-900 md:text-xl">
+                  {user?.role === "owner" ? "SaaS Yönetici Paneli" : businessData?.name || "İşletme Paneli"}
+                </h1>
+                <p className="text-xs text-slate-500 md:text-sm">{user?.email}</p>
+              </div>
+              {businessData?.plan === "enterprise" && branches.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setShowBranchDropdown(!showBranchDropdown)}
+                    className="flex items-center gap-2 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition-colors"
+                  >
+                    <Building2 className="w-4 h-4" />
+                    <span className="text-sm font-medium">
+                      {selectedBranch ? selectedBranch.name : "Tüm Şubeler"}
+                    </span>
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                  {showBranchDropdown && (
+                    <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-slate-200 z-50 animate-ios-zoom">
+                      <div className="p-2">
+                        <button
+                          onClick={() => {
+                            setSelectedBranch(null);
+                            setShowBranchDropdown(false);
+                          }}
+                          className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                            !selectedBranch ? "bg-indigo-50 text-indigo-700 font-medium" : "hover:bg-slate-50 text-slate-700"
                           }`}
                         >
                           <div className="flex items-center gap-2">
                             <Building2 className="w-4 h-4" />
-                            <span>{branch.name}</span>
+                            <span>Tüm Şubeler (Ana Merkez)</span>
                           </div>
                         </button>
-                      ))}
+                        {branches.map((branch) => (
+                          <button
+                            key={branch.business_id}
+                            onClick={() => {
+                              setSelectedBranch(branch);
+                              setShowBranchDropdown(false);
+                            }}
+                            className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
+                              selectedBranch?.business_id === branch.business_id
+                                ? "bg-indigo-50 text-indigo-700 font-medium"
+                                : "hover:bg-slate-50 text-slate-700"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <Building2 className="w-4 h-4" />
+                              <span>{branch.name}</span>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button className="btn-dark" onClick={logout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                Çıkış Yap
+              </button>
+            </div>
+          </header>
+
+          {/* Animated Page Content */}
+          <div key={pathname} className="space-y-4 animate-ios-page">
+            {children}
           </div>
-          <div className="flex items-center gap-2">
-            <button className="btn-soft md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
-              <Menu className="h-4 w-4" />
-            </button>
-            <button className="btn-dark" onClick={logout}>
-              <LogOut className="mr-2 h-4 w-4" />
-              Logout
-            </button>
-          </div>
-        </header>
-        <div className="space-y-4">{children}</div>
-      </main>
+        </main>
+      </div>
+
+      {/* Native iOS-style Mobile Bottom Tab Bar */}
+      <MobileTabBar user={user} businessData={businessData} logout={logout} />
     </div>
   );
 }

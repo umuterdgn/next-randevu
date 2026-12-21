@@ -85,7 +85,22 @@ export default function App() {
         {/* Root slug route - MUST BE LAST to not override other routes */}
         <Route path="/:slug" element={<BookingPage />} />
       </Routes>
-      <Toaster position="top-right" toastOptions={{ duration: 3000, style: { background: '#333', color: '#fff', borderRadius: '10px' } }} />
+      <Toaster
+        position="top-center"
+        toastOptions={{
+          duration: 3200,
+          style: {
+            background: "rgba(28, 28, 30, 0.92)",
+            color: "#fff",
+            borderRadius: "18px",
+            padding: "12px 16px",
+            fontSize: "14px",
+            fontWeight: 500,
+            backdropFilter: "blur(16px)",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.18)",
+          },
+        }}
+      />
     </BranchProvider>
   );
 }
