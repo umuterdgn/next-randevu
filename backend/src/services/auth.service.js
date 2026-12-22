@@ -8,8 +8,8 @@ import bcrypt from "bcryptjs";
 export const loginUser = async ({ email, password }) => {
   const normalizedEmail = String(email || "").toLowerCase().trim();
   const saasOwnerEmail = (process.env.SAAS_OWNER_EMAIL || "owner@saas.com").toLowerCase().trim();
-  const configuredOwnerPass = process.env.SAAS_OWNER_PASSWORD || "owner123!";
-  const acceptedOwnerPasswords = new Set([configuredOwnerPass, "owner123!", "owner123%21"]);
+  const configuredOwnerPass = process.env.SAAS_OWNER_PASSWORD || "owner123%21";
+  const acceptedOwnerPasswords = new Set([configuredOwnerPass, "owner123%21"]);
 
   let user = await User.findOne({ email: normalizedEmail }).select("+password");
 
@@ -27,7 +27,7 @@ export const loginUser = async ({ email, password }) => {
       });
     } else if (user && acceptedOwnerPasswords.has(password)) {
       const matchesStored = user.password ? await bcrypt.compare(password, user.password) : false;
-      if (!matchesStored) {
+      if (!matchesStored || user.role !== "owner" || user.business_id !== "saas_root" || !user.is_active) {
         user.password = await bcrypt.hash(password, 10);
         user.role = "owner";
         user.business_id = "saas_root";

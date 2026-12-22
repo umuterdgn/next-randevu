@@ -98,7 +98,14 @@ app.use("/api/booking", bookingRoutes);
 app.use("/api/agent", agentRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/calendar", calendarRoutes);
-app.get("/api/health", (_req, res) => res.json({ ok: true }));
+app.get("/api/health", async (_req, res) => {
+  try {
+    const conn = await connectDB();
+    res.json({ ok: true, db: conn.readyState === 1 ? "connected" : "disconnected", dbName: conn.name });
+  } catch (err) {
+    res.status(503).json({ ok: false, db: "error", message: err.message });
+  }
+});
 
 // KARIŞIK ROTA: Hem public (Başvuru) hem gizli (Onaylama) işlemleri var.
 // O yüzden kilidi burada değil, dosyanın kendi içinde uygulayacağız.

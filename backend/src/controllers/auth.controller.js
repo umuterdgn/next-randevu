@@ -26,10 +26,11 @@ export const login = async (req, res) => {
     // --- EKLENEN HAYATİ KISIM (COOKIE AYARI) ---
     // Eğer login başarılıysa ve token döndüyse, bunu güvenli çerez olarak tarayıcıya ver
     if (result.token) {
+      const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
       res.cookie('token', result.token, {
         httpOnly: true,       // XSS saldırılarına karşı koruma
-        secure: true,         // Vercel (HTTPS) canlı ortamı için zorunlu
-        sameSite: 'none',     // Farklı Vercel domainleri arası iletişime izin verir
+        secure: isProd,       // Vercel (HTTPS) canlı ortamı için zorunlu, local HTTP'de false
+        sameSite: isProd ? 'none' : 'lax', // Farklı Vercel domainleri arası iletişime izin verir
         maxAge: 7 * 24 * 60 * 60 * 1000 // 7 Gün
       });
     }

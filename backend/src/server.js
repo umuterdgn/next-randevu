@@ -19,17 +19,28 @@ const port = process.env.PORT || 5000;
 const bootstrap = async () => {
   await connectDB();
 
-  const ownerEmail = process.env.SAAS_OWNER_EMAIL || "owner@saas.com";
-  const existing = await User.findOne({ email: ownerEmail });
+  const ownerEmail = (process.env.SAAS_OWNER_EMAIL || "owner@saas.com").toLowerCase().trim();
+  const ownerPassword = process.env.SAAS_OWNER_PASSWORD || "owner123%21";
+  const existing = await User.findOne({ email: ownerEmail }).select("+password");
   if (!existing) {
-    const hashedPassword = await bcrypt.hash(process.env.SAAS_OWNER_PASSWORD || "owner123!", 10);
+    const hashedPassword = await bcrypt.hash(ownerPassword, 10);
     await User.create({
       business_id: "saas_root",
       name: "SaaS Owner",
       email: ownerEmail,
       password: hashedPassword,
       role: "owner",
+      is_active: true,
     });
+  } else {
+    const matches = existing.password ? await bcrypt.compare(ownerPassword, existing.password) : false;
+    if (!matches || existing.role !== "owner" || existing.business_id !== "saas_root" || !existing.is_active) {
+      existing.password = await bcrypt.hash(ownerPassword, 10);
+      existing.role = "owner";
+      existing.business_id = "saas_root";
+      existing.is_active = true;
+      await existing.save();
+    }
   }
 
   // Seed Business - deterministic seeding with upsert
