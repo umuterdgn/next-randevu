@@ -45,8 +45,8 @@ const Item = ({ to, label, icon: Icon, collapsed, onNavigate, requiresFull, requ
       to={to}
       onClick={handleClick}
       className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 overflow-hidden ${active
-          ? "bg-gradient-to-r from-indigo-50 to-violet-50 text-indigo-700"
-          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          ? "bg-gradient-to-r from-indigo-50 to-violet-50 text-indigo-700 dark:from-indigo-500/20 dark:to-violet-500/15 dark:text-indigo-300"
+          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
         }`}
     >
       <Icon className={`h-5 w-5 shrink-0 transition-transform duration-200 ${active ? "scale-105" : "group-hover:scale-105"}`} />
@@ -126,16 +126,16 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
 
       {/* Sidebar Konteyneri - Genişlik çakışmaları düzeltildi */}
       <aside
-        className={`fixed left-0 top-0 z-50 h-screen border-r border-slate-200/70 bg-white p-4 backdrop-blur-xl transition-all duration-300 
+        className={`fixed left-0 top-0 z-50 h-screen border-r border-slate-200/70 dark:border-white/[0.08] bg-white dark:bg-[#13151C] p-4 backdrop-blur-xl transition-all duration-300 
           w-72 md:sticky md:translate-x-0 ${collapsed ? "md:w-20" : "md:w-72"} 
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
         `}
       >
         <div className="mb-6 flex items-center justify-between">
-          <p className={`text-sm font-semibold text-slate-500 truncate whitespace-nowrap ${collapsed ? "md:hidden" : "block"}`}>
+          <p className={`text-sm font-semibold text-slate-500 dark:text-slate-400 truncate whitespace-nowrap ${collapsed ? "md:hidden" : "block"}`}>
             Menü
           </p>
-          <button className="p-2 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 md:hidden shrink-0" onClick={() => setMobileOpen(false)}>
+          <button className="p-2 rounded-lg bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.14] md:hidden shrink-0" onClick={() => setMobileOpen(false)}>
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -165,10 +165,10 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
         </nav>
 
         {/* Support Button */}
-        <div className="mt-4 pt-4 border-t border-slate-200">
+        <div className="mt-4 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
           <button
             onClick={() => setShowSupportModal(true)}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white transition-all"
           >
             <MessageCircle className="h-5 w-5 shrink-0" />
             <span className={`truncate whitespace-nowrap ${collapsed ? "md:hidden" : "block"}`}>
@@ -182,7 +182,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
       <Modal isOpen={showSupportModal} onClose={() => setShowSupportModal(false)} title="Destek & Öneri">
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-2">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
               Mesajınız *
             </label>
             <textarea
@@ -198,7 +198,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
                 setShowSupportModal(false);
                 setSupportMessage("");
               }}
-              className="px-4 py-2 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              className="btn-soft"
               disabled={sendingSupport}
             >
               İptal
@@ -206,7 +206,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
             <button
               onClick={handleSendSupport}
               disabled={sendingSupport}
-              className="px-6 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium rounded-lg shadow-md transition-all disabled:opacity-50"
+              className="btn-primary"
             >
               {sendingSupport ? "Gönderiliyor..." : "Gönder"}
             </button>

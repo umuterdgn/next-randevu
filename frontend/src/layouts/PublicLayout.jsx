@@ -25,6 +25,7 @@ export default function PublicLayout({ children }) {
 
   const navLinks = [
     { to: "/", label: t("nav_home") },
+    { to: "/randevu-sorgula", label: t("nav_lookup") },
     { to: "/hakkimizda", label: t("nav_about") },
     { to: "/paketler", label: t("nav_pricing") },
     { to: "/haberler", label: t("nav_news") },
@@ -283,6 +284,7 @@ export default function PublicLayout({ children }) {
               </h3>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_home")}</Link></li>
+                <li><Link to="/randevu-sorgula" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_lookup")}</Link></li>
                 <li><Link to="/paketler" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_pricing")}</Link></li>
                 <li><Link to="/login" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_login")}</Link></li>
               </ul>

@@ -1,17 +1,70 @@
-import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useMemo } from "react";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import toast from "react-hot-toast";
+import {
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Check,
+  Sun,
+  Moon,
+  Search,
+  Building2,
+  MapPin,
+  Phone,
+  Sparkles,
+  ArrowLeft,
+  User,
+  Mail,
+} from "lucide-react";
 import api from "../api/client";
+import { useTheme } from "../context/ThemeContext";
+
+const WEEKDAYS_TR = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const MONTHS_TR = [
+  "Ocak",
+  "Şubat",
+  "Mart",
+  "Nisan",
+  "Mayıs",
+  "Haziran",
+  "Temmuz",
+  "Ağustos",
+  "Eylül",
+  "Ekim",
+  "Kasım",
+  "Aralık",
+];
+const DAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+const toIsoDate = (year, monthIndex, day) => {
+  const m = String(monthIndex + 1).padStart(2, "0");
+  const d = String(day).padStart(2, "0");
+  return `${year}-${m}-${d}`;
+};
 
 const BookingPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   const [step, setStep] = useState(1);
   const [selectedService, setSelectedService] = useState(null);
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [expandedService, setExpandedService] = useState(null);
+  const [logoError, setLogoError] = useState(false);
+
+  // Calendar view state
+  const today = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }, []);
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [calendarOpen, setCalendarOpen] = useState(true);
+
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -23,11 +76,13 @@ const BookingPage = () => {
   const [services, setServices] = useState([]);
   const [availableSlots, setAvailableSlots] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [slotsLoading, setSlotsLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [business, setBusiness] = useState(null);
 
-  // Hizmetleri API'den çek
+  const accentColor = business?.theme_color || "#4F46E5";
+
   useEffect(() => {
     const fetchServices = async () => {
       if (!slug) {
@@ -38,10 +93,8 @@ const BookingPage = () => {
       try {
         setLoading(true);
         setError("");
+        setLogoError(false);
         const businessResponse = await api.get(`/booking/business/${slug}`);
-
-        console.log("Frontend'e gelen veri:", businessResponse.data);
-        console.log("Frontend'e gelen servisler:", businessResponse.data.services);
 
         if (businessResponse.data.business) {
           setBusiness(businessResponse.data.business);
@@ -50,7 +103,7 @@ const BookingPage = () => {
           setError("İşletme bilgileri yüklenirken bir hata oluştu");
         }
       } catch (err) {
-        setError("Sunucu bağlantı hatası");
+        setError("İşletme bulunamadı veya sunucu bağlantı hatası oluştu.");
         console.error("Business fetch error:", err);
       } finally {
         setLoading(false);
@@ -60,35 +113,43 @@ const BookingPage = () => {
     fetchServices();
   }, [slug]);
 
+  const fetchSlotsForDate = async (dateStr, serviceObj) => {
+    if (!dateStr || !serviceObj || !slug) return;
+    try {
+      setSlotsLoading(true);
+      setError("");
+      const duration = serviceObj.duration || serviceObj.duration_minutes || 30;
+      const response = await api.get(
+        `/booking/availability?slug=${slug}&date=${dateStr}&serviceDuration=${duration}`
+      );
+      if (response.data.success) {
+        setAvailableSlots(response.data.data.availableSlots || []);
+      } else {
+        setAvailableSlots([]);
+        setError("Müsait saatler yüklenirken bir hata oluştu");
+      }
+    } catch (err) {
+      setAvailableSlots([]);
+      setError("Müsait saatler alınamadı. Lütfen tekrar deneyin.");
+      console.error("Availability fetch error:", err);
+    } finally {
+      setSlotsLoading(false);
+    }
+  };
+
   const handleServiceSelect = (service) => {
     setSelectedService(service);
     setStep(2);
+    setCalendarOpen(true);
+    if (selectedDate) {
+      fetchSlotsForDate(selectedDate, service);
+    }
   };
 
-  const handleDateChange = async (e) => {
-    const date = e.target.value;
-    setSelectedDate(date);
-    setSelectedTime(""); // Reset time when date changes
-
-    // Tarih seçildiğinde müsait saatleri çek
-    if (date && selectedService && slug) {
-      try {
-        setLoading(true);
-        setError("");
-        const response = await api.get(`/booking/availability?slug=${slug}&date=${date}&serviceDuration=${selectedService.duration}`);
-
-        if (response.data.success) {
-          setAvailableSlots(response.data.data.availableSlots);
-        } else {
-          setError("Müsait saatler yüklenirken bir hata oluştu");
-        }
-      } catch (err) {
-        setError("Sunucu bağlantı hatası");
-        console.error("Availability fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
+  const handleCalendarDateSelect = (dateStr) => {
+    setSelectedDate(dateStr);
+    setSelectedTime("");
+    fetchSlotsForDate(dateStr, selectedService);
   };
 
   const handleTimeSelect = (time) => {
@@ -107,21 +168,21 @@ const BookingPage = () => {
     setError("");
 
     try {
-      // starts_at ve ends_at tarihlerini oluştur
+      const duration = selectedService.duration || selectedService.duration_minutes || 30;
       const starts_at = new Date(`${selectedDate}T${selectedTime}:00`);
-      const ends_at = new Date(starts_at.getTime() + selectedService.duration * 60000);
+      const ends_at = new Date(starts_at.getTime() + duration * 60000);
 
       const bookingData = {
         slug,
         serviceId: selectedService._id,
-        is_online: selectedService.is_online || false, // İŞTE EKSİK OLAN SİHİRLİ SATIR
+        is_online: selectedService.is_online || false,
         starts_at: starts_at.toISOString(),
         ends_at: ends_at.toISOString(),
         customer: {
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          phone: formData.phone,
-          email: formData.email,
+          firstName: formData.firstName.trim(),
+          lastName: formData.lastName.trim(),
+          phone: formData.phone.trim(),
+          email: formData.email.trim(),
         },
       };
 
@@ -129,12 +190,14 @@ const BookingPage = () => {
 
       if (response.data.success) {
         setSuccess(true);
-        // Redirect to appointment tracking page
-        const appointmentId = response.data.appointment?._id || response.data.data?._id || response.data.appointmentId;
+        toast.success("Randevunuz başarıyla oluşturuldu!");
+        const appointmentId =
+          response.data.appointment?._id ||
+          response.data.data?._id ||
+          response.data.appointmentId;
         if (appointmentId) {
           navigate(`/randevu/${appointmentId}`);
         } else {
-          // Fallback: reset form if no appointment ID
           setStep(1);
           setSelectedService(null);
           setSelectedDate("");
@@ -156,220 +219,517 @@ const BookingPage = () => {
   };
 
   const goBack = () => {
-    if (step > 1) {
-      setStep(step - 1);
+    if (step > 1) setStep(step - 1);
+  };
+
+  // Calendar grid calculation (Monday-first)
+  const calendarDays = useMemo(() => {
+    const firstOfMonth = new Date(viewYear, viewMonth, 1);
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    // Monday = 0 ... Sunday = 6
+    const startOffset = (firstOfMonth.getDay() + 6) % 7;
+    const cells = [];
+
+    for (let i = 0; i < startOffset; i++) {
+      cells.push(null);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateObj = new Date(viewYear, viewMonth, day);
+      const iso = toIsoDate(viewYear, viewMonth, day);
+      const isPast = dateObj < today;
+      const dayKey = DAY_KEYS[dateObj.getDay()];
+      const isClosed = Boolean(business?.workingHours?.[dayKey]?.isClosed);
+      const isToday = dateObj.getTime() === today.getTime();
+      cells.push({
+        day,
+        iso,
+        isPast,
+        isClosed,
+        isToday,
+        disabled: isPast || isClosed,
+      });
+    }
+    return cells;
+  }, [viewYear, viewMonth, today, business]);
+
+  const canGoPrevMonth =
+    viewYear > today.getFullYear() ||
+    (viewYear === today.getFullYear() && viewMonth > today.getMonth());
+
+  const handlePrevMonth = () => {
+    if (!canGoPrevMonth) return;
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear((y) => y - 1);
+    } else {
+      setViewMonth((m) => m - 1);
     }
   };
 
+  const handleNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear((y) => y + 1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const formattedSelectedDate = selectedDate
+    ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString("tr-TR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "";
+
+  const businessInitials = (business?.name || "T")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <div className="min-h-screen py-8 px-4" style={{ background: `linear-gradient(135deg, ${business?.theme_color || '#3B82F6'}15 0%, ${business?.theme_color || '#3B82F6'}05 100%)` }}>
-      <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-8">
-          {business?.logo_url && (
-            <div className="flex justify-center mb-4">
-              <img
-                src={business.logo_url}
-                alt={`${business.name} Logo`}
-                className="h-24 w-auto object-contain rounded-xl shadow-md border border-white/20"
-                onError={(e) => e.target.style.display = 'none'}
-              />
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0B0C10] dark:text-slate-100 transition-colors duration-200 pb-12">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-white/[0.08] ios-glass">
+        <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 dark:text-slate-200 dark:hover:text-indigo-400 transition-colors"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#007AFF] to-indigo-600 text-white">
+              <CalendarIcon className="h-4 w-4" />
+            </span>
+            <span className="hidden sm:inline">Tam Vaktinde</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <Link
+              to="/randevu-sorgula"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#1C1F29] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.1] transition-colors"
+            >
+              <Search className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>Randevu Sorgula</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={resolvedTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
+              title={resolvedTheme === "dark" ? "Açık Tema" : "Koyu Tema"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#1C1F29] text-slate-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.1] transition-colors"
+            >
+              {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-2xl mx-auto px-4 pt-6 sm:pt-8">
+        {/* Business Hero Header with Logo */}
+        <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-6 sm:p-7 mb-6 text-center">
+          <div className="flex justify-center mb-4">
+            {business?.logo_url && !logoError ? (
+              <div className="h-24 w-24 sm:h-28 sm:w-28 rounded-2xl bg-slate-50 dark:bg-[#1E212B] border border-slate-200/80 dark:border-white/[0.1] p-2 shadow-sm flex items-center justify-center overflow-hidden">
+                <img
+                  src={business.logo_url}
+                  alt={`${business.name} Logo`}
+                  className="max-h-full max-w-full object-contain rounded-xl"
+                  onError={() => setLogoError(true)}
+                />
+              </div>
+            ) : (
+              <div
+                className="h-20 w-20 rounded-2xl flex items-center justify-center text-white text-2xl font-bold shadow-md"
+                style={{ backgroundColor: accentColor }}
+              >
+                {business ? businessInitials : <Building2 className="h-9 w-9" />}
+              </div>
+            )}
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            {business?.name || "Online Randevu"}
+          </h1>
+          <p className="mt-1.5 text-sm sm:text-base text-slate-600 dark:text-slate-400">
+            Hizmetinizi ve size en uygun tarih-saati seçerek hemen randevu alın.
+          </p>
+
+          {(business?.city || business?.phone || business?.address) && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+              {(business.address || business.city) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-white/[0.06] px-3 py-1">
+                  <MapPin className="h-3.5 w-3.5 text-indigo-500 dark:text-indigo-400" />
+                  <span className="max-w-[220px] truncate">{business.address || business.city}</span>
+                </span>
+              )}
+              {business.phone && (
+                <a
+                  href={`tel:${business.phone}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-white/[0.06] px-3 py-1 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                >
+                  <Phone className="h-3.5 w-3.5 text-emerald-500" />
+                  <span>{business.phone}</span>
+                </a>
+              )}
             </div>
           )}
-          <h1 className="text-3xl font-bold text-center my-4 drop-shadow-sm" style={{ color: business?.theme_color || '#3B82F6' }}>
-            {business?.name || "İşletme"}
-          </h1>
-          <p className="text-slate-600 text-lg font-medium">Size en uygun zamanı seçin</p>
         </div>
 
         {/* Progress Steps */}
-        <div className="flex items-center justify-center mb-8">
-          {[1, 2, 3].map((s) => (
-            <React.Fragment key={s}>
-              <div
-                className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold transition-all duration-300 ${step === s
-                    ? "text-white scale-110"
-                    : step > s
-                      ? "bg-green-500 text-white"
-                      : "bg-slate-200 text-slate-500"
-                  }`}
-                style={step === s ? { backgroundColor: business?.theme_color || "#3B82F6" } : {}}
-              >
-                {step > s ? "✓" : s}
-              </div>
-              {s < 3 && (
-                <div
-                  className={`w-16 h-1 mx-2 transition-all duration-300 ${step > s ? "bg-green-500" : "bg-slate-200"
+        <div className="flex items-center justify-center mb-6">
+          {[
+            { num: 1, label: "Hizmet" },
+            { num: 2, label: "Tarih & Saat" },
+            { num: 3, label: "Bilgiler" },
+          ].map((s, idx) => {
+            const active = step === s.num;
+            const done = step > s.num;
+            return (
+              <React.Fragment key={s.num}>
+                <div className="flex flex-col items-center gap-1.5">
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 ${
+                      active
+                        ? "text-white scale-110 shadow-md"
+                        : done
+                          ? "bg-emerald-500 text-white"
+                          : "bg-slate-200 dark:bg-[#1E212B] text-slate-600 dark:text-slate-400"
                     }`}
-                />
-              )}
-            </React.Fragment>
-          ))}
+                    style={active ? { backgroundColor: accentColor } : {}}
+                  >
+                    {done ? <Check className="h-4 w-4" /> : s.num}
+                  </div>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      active
+                        ? "text-slate-900 dark:text-white"
+                        : done
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+                {idx < 2 && (
+                  <div
+                    className={`w-14 sm:w-20 h-1 mx-2 mb-5 rounded-full transition-all duration-300 ${
+                      step > s.num ? "bg-emerald-500" : "bg-slate-200 dark:bg-white/[0.1]"
+                    }`}
+                  />
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
 
         {/* Error Message */}
         {error && (
-          <div className="bg-red-50 border-2 border-red-200 text-red-700 px-4 py-3 rounded-xl mb-6">
+          <div className="bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 px-4 py-3 rounded-2xl mb-5 text-sm font-medium">
             {error}
           </div>
         )}
 
         {/* Success Message */}
         {success && (
-          <div className="bg-green-50 border-2 border-green-200 text-green-700 px-6 py-4 rounded-xl mb-6">
+          <div className="bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 px-5 py-4 rounded-2xl mb-5">
             <div className="flex items-center gap-3">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
+              <Check className="w-5 h-5 shrink-0" />
               <div>
                 <p className="font-semibold">Randevunuz Alındı!</p>
-                <p className="text-sm">Randevu talebiniz başarıyla oluşturuldu.</p>
+                <p className="text-sm opacity-90">Randevu detay sayfasına yönlendiriliyorsunuz.</p>
               </div>
             </div>
-            <button
-              onClick={() => setSuccess(false)}
-              className="mt-3 text-sm font-medium text-green-600 hover:text-green-800"
-            >
-              Yeni Randevu Al
-            </button>
           </div>
         )}
 
-        {/* Step Content */}
-        <div className="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+        {/* Main Card */}
+        <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-5 sm:p-7">
           {/* Step 1: Service Selection */}
           {step === 1 && (
             <div>
-              <h2 className="text-xl font-semibold text-slate-800 mb-6">Hizmet Seçin</h2>
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-5 flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                Hizmet Seçin
+              </h2>
+
               {loading ? (
-                <div className="text-center py-8">
-                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                  <p className="mt-3 text-slate-600">Yükleniyor...</p>
+                <div className="text-center py-12">
+                  <div className="inline-block animate-spin rounded-full h-8 w-8 border-2 border-indigo-600 border-t-transparent"></div>
+                  <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">Hizmetler yükleniyor...</p>
                 </div>
               ) : !Array.isArray(services) || services.length === 0 ? (
-                <div className="text-center py-8 text-slate-600">
-                  <p>Hizmet bulunamadı</p>
+                <div className="text-center py-12 text-slate-500 dark:text-slate-400">
+                  <p>Şu an aktif hizmet bulunmuyor.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {services.map((service) => (
-                    <div key={service._id} className="rounded-xl border-2 border-slate-200 hover:border-blue-500 transition-all duration-300 overflow-hidden">
-                      <button
-                        onClick={() => setExpandedService(expandedService === service._id ? null : service._id)}
-                        className="w-full p-5 text-left group"
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {services.map((service) => {
+                    const isExpanded = expandedService === service._id;
+                    const duration = service.duration || service.duration_minutes || 30;
+                    return (
+                      <div
+                        key={service._id}
+                        className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
+                          isExpanded
+                            ? "border-indigo-500 dark:border-indigo-400 bg-indigo-50/40 dark:bg-indigo-500/10 shadow-sm"
+                            : "border-slate-200 dark:border-white/[0.1] bg-slate-50/60 dark:bg-[#1C1F29] hover:border-indigo-300 dark:hover:border-indigo-500/50"
+                        }`}
                       >
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <h3 className="font-semibold text-slate-800 group-hover:text-blue-600 transition-colors">
-                              {service.name}
-                            </h3>
-                            <p className="text-sm text-slate-500 mt-1">{service.duration} dakika</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-bold text-lg text-slate-800">
-                              {service.price ? `${service.price} ${service.currency || "TL"}` : "Fiyat Sorunuz"}
-                            </p>
-                          </div>
-                        </div>
-                      </button>
-                      {expandedService === service._id && (
-                        <div className="px-5 pb-5 border-t border-slate-200 pt-4 animate-in slide-in-from-top-2 duration-300">
-                          {(service.description || service.critical_points || service.process_steps) && (
-                            <div className="space-y-3 mb-4">
-                              {service.description && (
-                                <div>
-                                  <p className="text-sm font-medium text-slate-700 mb-1">Açıklama</p>
-                                  <p className="text-sm text-slate-600">{service.description}</p>
-                                </div>
-                              )}
-                              {service.critical_points && (
-                                <div>
-                                  <p className="text-sm font-medium text-slate-700 mb-1">Kritik Noktalar</p>
-                                  <p className="text-sm text-slate-600">{service.critical_points}</p>
-                                </div>
-                              )}
-                              {service.process_steps && (
-                                <div>
-                                  <p className="text-sm font-medium text-slate-700 mb-1">İşlem Süreçleri</p>
-                                  <p className="text-sm text-slate-600">{service.process_steps}</p>
-                                </div>
-                              )}
+                        <button
+                          type="button"
+                          onClick={() => setExpandedService(isExpanded ? null : service._id)}
+                          className="w-full p-4 text-left"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h3 className="font-semibold text-slate-900 dark:text-white text-[15px] leading-snug">
+                                {service.name}
+                              </h3>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5" />
+                                {duration} dakika
+                              </p>
                             </div>
-                          )}
-                          <button
-                            onClick={() => handleServiceSelect(service)}
-                            className="w-full py-3 text-white font-semibold rounded-xl transition-colors duration-300"
-                            style={{ backgroundColor: business?.theme_color || "#3B82F6" }}
-                          >
-                            Bu Hizmeti Seç
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                            <div className="text-right shrink-0">
+                              <span className="inline-block font-bold text-base text-slate-900 dark:text-white tabular-nums">
+                                {service.price ? `${service.price} ${service.currency || "TL"}` : "Fiyat Sorunuz"}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="px-4 pb-4 border-t border-slate-200/80 dark:border-white/[0.08] pt-3.5 space-y-3">
+                            {(service.description || service.critical_points || service.process_steps) && (
+                              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                                {service.description && (
+                                  <div>
+                                    <p className="font-semibold text-slate-800 dark:text-slate-100 mb-0.5">Açıklama</p>
+                                    <p>{service.description}</p>
+                                  </div>
+                                )}
+                                {service.critical_points && (
+                                  <div>
+                                    <p className="font-semibold text-slate-800 dark:text-slate-100 mb-0.5">Kritik Noktalar</p>
+                                    <p>{service.critical_points}</p>
+                                  </div>
+                                )}
+                                {service.process_steps && (
+                                  <div>
+                                    <p className="font-semibold text-slate-800 dark:text-slate-100 mb-0.5">İşlem Süreçleri</p>
+                                    <p>{service.process_steps}</p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleServiceSelect(service)}
+                              className="w-full py-2.5 text-white text-sm font-semibold rounded-xl shadow-sm hover:opacity-95 transition-opacity"
+                              style={{ backgroundColor: accentColor }}
+                            >
+                              Bu Hizmeti Seç
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
-          {/* Step 2: Date & Time Selection */}
+          {/* Step 2: Interactive Calendar & Time Selection */}
           {step === 2 && (
             <div>
               <button
+                type="button"
                 onClick={goBack}
-                className="mb-4 font-medium transition-colors"
-                style={{ color: business?.theme_color || "#3B82F6" }}
+                className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold hover:opacity-80 transition-opacity"
+                style={{ color: accentColor }}
               >
-                ← Geri Dön
+                <ArrowLeft className="h-4 w-4" />
+                Hizmet Değiştir
               </button>
-              <h2 className="text-xl font-semibold text-slate-800 mb-6">Tarih ve Saat Seçin</h2>
 
-              {/* Selected Service Info */}
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-4">
+                Tarih ve Saat Seçin
+              </h2>
+
+              {/* Selected Service Banner */}
               {selectedService && (
-                <div className="bg-blue-50 rounded-xl p-4 mb-6">
-                  <p className="text-sm text-slate-600">Seçilen Hizmet:</p>
-                  <p className="font-semibold text-slate-800">{selectedService.name}</p>
-                  <p className="text-sm text-slate-600">{selectedService.duration} dakika - {selectedService.price} TL</p>
+                <div className="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/25 bg-indigo-50/70 dark:bg-indigo-500/10 p-4 mb-5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-medium text-indigo-700 dark:text-indigo-300">Seçilen Hizmet</p>
+                    <p className="font-bold text-slate-900 dark:text-white">{selectedService.name}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                      {selectedService.duration || selectedService.duration_minutes || 30} dakika
+                    </p>
+                  </div>
+                  <div className="text-right font-bold text-lg text-slate-900 dark:text-white tabular-nums">
+                    {selectedService.price ? `${selectedService.price} ${selectedService.currency || "TL"}` : ""}
+                  </div>
                 </div>
               )}
 
-              {/* Date Picker */}
+              {/* Tarih Seçin Header Button + Interactive Calendar */}
               <div className="mb-6">
-                <label className="block text-sm font-medium text-slate-700 mb-2">Tarih Seçin</label>
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={handleDateChange}
-                  min={new Date().toISOString().split("T")[0]}
-                  className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none transition-colors"
-                />
+                <button
+                  type="button"
+                  onClick={() => setCalendarOpen((v) => !v)}
+                  className="w-full flex items-center justify-between rounded-2xl border border-slate-200 dark:border-white/[0.12] bg-slate-50 dark:bg-[#1C1F29] px-4 py-3.5 text-left transition-colors hover:border-indigo-400 dark:hover:border-indigo-400"
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-white shrink-0"
+                      style={{ backgroundColor: accentColor }}
+                    >
+                      <CalendarIcon className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                        Tarih Seçin
+                      </span>
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-white">
+                        {formattedSelectedDate || "Takvimden bir gün seçin"}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                    {calendarOpen ? "Gizle" : "Takvimi Aç"}
+                  </span>
+                </button>
+
+                {calendarOpen && (
+                  <div className="mt-3 rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-slate-50/70 dark:bg-[#1C1F29] p-4">
+                    {/* Month Navigation */}
+                    <div className="flex items-center justify-between mb-4">
+                      <button
+                        type="button"
+                        onClick={handlePrevMonth}
+                        disabled={!canGoPrevMonth}
+                        aria-label="Önceki ay"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#252936] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.12] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+
+                      <span className="text-base font-bold text-slate-900 dark:text-white">
+                        {MONTHS_TR[viewMonth]} {viewYear}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={handleNextMonth}
+                        aria-label="Sonraki ay"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#252936] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.12] transition-colors"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    {/* Weekday Headers */}
+                    <div className="grid grid-cols-7 gap-1 mb-2 text-center">
+                      {WEEKDAYS_TR.map((dayName) => (
+                        <div
+                          key={dayName}
+                          className="py-1 text-xs font-semibold text-slate-500 dark:text-slate-400"
+                        >
+                          {dayName}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Day Grid */}
+                    <div className="grid grid-cols-7 gap-1.5">
+                      {calendarDays.map((cell, idx) => {
+                        if (!cell) {
+                          return <div key={`empty-${idx}`} className="h-10" />;
+                        }
+                        const isSelected = selectedDate === cell.iso;
+                        return (
+                          <button
+                            key={cell.iso}
+                            type="button"
+                            disabled={cell.disabled}
+                            onClick={() => handleCalendarDateSelect(cell.iso)}
+                            title={cell.isClosed ? "İşletme bu gün kapalı" : cell.iso}
+                            className={`h-10 rounded-xl text-sm font-semibold transition-all duration-150 flex items-center justify-center relative ${
+                              isSelected
+                                ? "text-white shadow-md scale-[1.03]"
+                                : cell.disabled
+                                  ? "text-slate-300 dark:text-slate-600 cursor-not-allowed line-through"
+                                  : "bg-white dark:bg-[#252936] text-slate-800 dark:text-slate-100 hover:border-indigo-400 border border-slate-200/70 dark:border-white/[0.08] hover:bg-indigo-50 dark:hover:bg-indigo-500/20"
+                            } ${
+                              cell.isToday && !isSelected
+                                ? "ring-2 ring-indigo-500 dark:ring-indigo-400"
+                                : ""
+                            }`}
+                            style={isSelected ? { backgroundColor: accentColor } : {}}
+                          >
+                            {cell.day}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full ring-2 ring-indigo-500 inline-block" />
+                        Bugün
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2.5 w-2.5 rounded-full inline-block" style={{ backgroundColor: accentColor }} />
+                        Seçili Gün
+                      </span>
+                      <span>Üstü çizili günler geçmiş veya kapalıdır</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Time Slots */}
               {selectedDate && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-3">Müsait Saatler</label>
-                  {loading ? (
-                    <div className="text-center py-4">
-                      <div className="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-                      <p className="mt-2 text-sm text-slate-600">Yükleniyor...</p>
+                  <label className="block text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                    Müsait Saatler ({formattedSelectedDate})
+                  </label>
+                  {slotsLoading ? (
+                    <div className="text-center py-6">
+                      <div className="inline-block animate-spin rounded-full h-6 w-6 border-2 border-indigo-600 border-t-transparent"></div>
+                      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Müsait saatler kontrol ediliyor...</p>
                     </div>
                   ) : availableSlots.length === 0 ? (
-                    <div className="text-center py-4 text-slate-600">
-                      <p>Bu tarih için müsait saat bulunamadı</p>
+                    <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#1C1F29] p-5 text-center text-sm text-slate-600 dark:text-slate-400">
+                      Bu tarih için uygun saat bulunamadı. Lütfen takvimden başka bir gün seçin.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                      {availableSlots.map((time) => (
-                        <button
-                          key={time}
-                          onClick={() => handleTimeSelect(time)}
-                          className="py-3 px-4 rounded-xl border-2 border-slate-200 hover:bg-blue-50 font-medium text-slate-700 transition-all duration-300"
-                          style={{ borderColor: selectedTime === time ? (business?.theme_color || "#3B82F6") : "", backgroundColor: selectedTime === time ? `${business?.theme_color || "#3B82F6"}20` : "" }}
-                        >
-                          {time}
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                      {availableSlots.map((time) => {
+                        const isPicked = selectedTime === time;
+                        return (
+                          <button
+                            key={time}
+                            type="button"
+                            onClick={() => handleTimeSelect(time)}
+                            className={`py-3 px-3 rounded-xl border text-sm font-semibold tabular-nums transition-all duration-150 ${
+                              isPicked
+                                ? "text-white border-transparent shadow-sm"
+                                : "border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] text-slate-800 dark:text-slate-100 hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/20"
+                            }`}
+                            style={isPicked ? { backgroundColor: accentColor } : {}}
+                          >
+                            {time}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -381,83 +741,113 @@ const BookingPage = () => {
           {step === 3 && (
             <div>
               <button
+                type="button"
                 onClick={goBack}
-                className="mb-4 font-medium transition-colors"
-                style={{ color: business?.theme_color || "#3B82F6" }}
+                className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold hover:opacity-80 transition-opacity"
+                style={{ color: accentColor }}
               >
-                ← Geri Dön
+                <ArrowLeft className="h-4 w-4" />
+                Tarih / Saat Değiştir
               </button>
-              <h2 className="text-xl font-semibold text-slate-800 mb-6">İletişim Bilgileri</h2>
+
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-5">
+                İletişim Bilgileriniz
+              </h2>
 
               {/* Summary */}
-              <div className="bg-slate-50 rounded-xl p-4 mb-6">
-                <p className="text-sm text-slate-600 mb-2">Randevu Özeti:</p>
-                <p className="font-semibold text-slate-800">{selectedService?.name}</p>
-                <p className="text-sm text-slate-600">
-                  {selectedDate} - {selectedTime}
-                </p>
-                <p className="font-bold text-lg text-slate-800 mt-2">{selectedService?.price} TL</p>
+              <div className="rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] p-4 mb-6 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-0.5">Randevu Özeti</p>
+                  <p className="font-bold text-slate-900 dark:text-white">{selectedService?.name}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                    {formattedSelectedDate} • {selectedTime}
+                  </p>
+                </div>
+                {selectedService?.price && (
+                  <div className="text-right font-bold text-lg text-slate-900 dark:text-white tabular-nums">
+                    {selectedService.price} {selectedService.currency || "TL"}
+                  </div>
+                )}
               </div>
 
-              {/* Contact Form */}
-              <form onSubmit={handleConfirm}>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+              <form onSubmit={handleConfirm} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Ad</label>
-                    <input
-                      type="text"
-                      name="firstName"
-                      value={formData.firstName}
-                      onChange={handleInputChange}
-                      required
-                      className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none transition-colors"
-                      placeholder="Adınız"
-                    />
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                      Ad *
+                    </label>
+                    <div className="relative">
+                      <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        name="firstName"
+                        value={formData.firstName}
+                        onChange={handleInputChange}
+                        required
+                        className="input pl-10"
+                        placeholder="Adınız"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Soyad</label>
+                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                      Soyad *
+                    </label>
+                    <div className="relative">
+                      <User className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        name="lastName"
+                        value={formData.lastName}
+                        onChange={handleInputChange}
+                        required
+                        className="input pl-10"
+                        placeholder="Soyadınız"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                    Telefon *
+                  </label>
+                  <div className="relative">
+                    <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
-                      type="text"
-                      name="lastName"
-                      value={formData.lastName}
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
                       onChange={handleInputChange}
                       required
-                      className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none transition-colors"
-                      placeholder="Soyadınız"
+                      className="input pl-10"
+                      placeholder="05XX XXX XX XX"
                     />
                   </div>
                 </div>
 
-                <div className="mb-4">
-                  <label className="block text-sm font-medium text-slate-700 mb-2">Telefon</label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none transition-colors"
-                    placeholder="05XX XXX XX XX"
-                  />
-                </div>
-
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-slate-700 mb-2">E-posta</label>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none transition-colors"
-                    placeholder="ornek@email.com"
-                  />
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                    E-posta (Opsiyonel)
+                  </label>
+                  <div className="relative">
+                    <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleInputChange}
+                      className="input pl-10"
+                      placeholder="ornek@email.com"
+                    />
+                  </div>
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-4 text-white font-semibold rounded-xl transition-colors duration-300 shadow-lg hover:shadow-xl disabled:bg-slate-400 disabled:cursor-not-allowed"
-                  style={{ backgroundColor: business?.theme_color || "#3B82F6" }}
+                  className="w-full py-3.5 text-white font-semibold rounded-xl shadow-md hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+                  style={{ backgroundColor: accentColor }}
                 >
                   {loading ? "İşleniyor..." : "Randevuyu Onayla"}
                 </button>

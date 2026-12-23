@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   Bot,
@@ -9,6 +10,8 @@ import {
   Globe2,
   HeartHandshake,
   MessageSquare,
+  Phone,
+  Search,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -28,6 +31,8 @@ import { BLOG_ITEMS, NEWS_ITEMS, getLocalizedArticle } from "../data/contentData
 
 export default function LandingPage() {
   const { t, lang } = useI18n();
+  const navigate = useNavigate();
+  const [lookupPhone, setLookupPhone] = useState("");
 
   const featuredNews = NEWS_ITEMS.slice(0, 3).map((item) => getLocalizedArticle(item, lang));
   const featuredBlogs = BLOG_ITEMS.slice(0, 3).map((item) => getLocalizedArticle(item, lang));
@@ -158,16 +163,49 @@ export default function LandingPage() {
                 {t("hero_subtitle")}
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link to="/paketler" className="btn-primary gap-2 px-6 py-3.5 text-base shadow-md">
                   <span>{t("hero_cta_primary")}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link to="/iletisim" className="btn-secondary gap-2 px-6 py-3.5 text-base">
+                <Link to="/randevu-sorgula" className="btn-secondary gap-2 px-6 py-3.5 text-base">
+                  <Search className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>{t("nav_lookup")}</span>
+                </Link>
+                <Link to="/iletisim" className="btn-soft gap-2 px-6 py-3.5 text-base">
                   <MessageSquare className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                   <span>{t("hero_cta_secondary")}</span>
                 </Link>
               </div>
+
+              {/* Quick Customer Portal Phone Lookup */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const trimmed = lookupPhone.trim();
+                  if (!trimmed) {
+                    navigate("/randevu-sorgula");
+                    return;
+                  }
+                  navigate(`/randevu-sorgula?phone=${encodeURIComponent(trimmed)}`);
+                }}
+                className="mt-6 max-w-lg rounded-2xl border border-slate-200/90 dark:border-white/[0.1] bg-white/90 dark:bg-[#16181F] p-2 shadow-sm flex flex-col sm:flex-row gap-2"
+              >
+                <div className="relative flex-1">
+                  <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="tel"
+                    value={lookupPhone}
+                    onChange={(e) => setLookupPhone(e.target.value)}
+                    placeholder="Telefon numaranızla randevu sorgulayın (05XX...)"
+                    className="w-full rounded-xl bg-transparent pl-10 pr-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+                  />
+                </div>
+                <button type="submit" className="btn-primary py-2.5 px-4 text-sm shrink-0 gap-1.5 min-h-10">
+                  <Search className="h-4 w-4" />
+                  <span>Sorgula</span>
+                </button>
+              </form>
 
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600 dark:text-slate-400 sm:text-sm">
                 <span className="flex items-center gap-1.5">

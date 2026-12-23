@@ -16,6 +16,7 @@ import BusinessPage from "./pages/BusinessPage";
 import BookingPage from "./pages/BookingPage";
 import QuickBookingPage from "./pages/QuickBookingPage";
 import AppointmentTrackingPage from "./pages/AppointmentTrackingPage";
+import CustomerPortalPage from "./pages/CustomerPortalPage";
 import AgentLoginPage from "./pages/AgentLoginPage";
 import AgentDashboard from "./pages/AgentDashboard";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -63,6 +64,8 @@ export default function App() {
         <Route path="/auth/sso" element={<SSOPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/randevu/:id" element={<AppointmentTrackingPage />} />
+        <Route path="/randevu-sorgula" element={<CustomerPortalPage />} />
+        <Route path="/musteri-portali" element={<CustomerPortalPage />} />
         <Route path="/agent" element={<AgentLoginPage />} />
         <Route path="/agent/dashboard" element={<AgentDashboard />} />
 

@@ -2,6 +2,7 @@ export const translations = {
   tr: {
     brand: "Tam Vaktinde",
     nav_home: "Ana Sayfa",
+    nav_lookup: "Randevu Sorgula",
     nav_about: "Hakkımızda",
     nav_pricing: "Paketler",
     nav_news: "Haberler",
@@ -101,6 +102,7 @@ export const translations = {
   en: {
     brand: "Tam Vaktinde",
     nav_home: "Home",
+    nav_lookup: "Find Appointment",
     nav_about: "About",
     nav_pricing: "Pricing",
     nav_news: "News",
@@ -200,6 +202,7 @@ export const translations = {
   de: {
     brand: "Tam Vaktinde",
     nav_home: "Startseite",
+    nav_lookup: "Termin prüfen",
     nav_about: "Über uns",
     nav_pricing: "Pakete",
     nav_news: "Nachrichten",
@@ -299,6 +302,7 @@ export const translations = {
   ru: {
     brand: "Tam Vaktinde",
     nav_home: "Главная",
+    nav_lookup: "Мои записи",
     nav_about: "О нас",
     nav_pricing: "Тарифы",
     nav_news: "Новости",
@@ -398,6 +402,7 @@ export const translations = {
   ar: {
     brand: "Tam Vaktinde",
     nav_home: "الرئيسية",
+    nav_lookup: "استعلام عن موعد",
     nav_about: "من نحن",
     nav_pricing: "الباقات",
     nav_news: "الأخبار",

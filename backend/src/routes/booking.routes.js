@@ -433,21 +433,101 @@ router.patch(
 router.get(
   "/customer/:phone",
   asyncHandler(async (req, res) => {
-    const { phone } = req.params;
-    const phoneVariants = [
-      phone,
-      phone.replace(/\D/g, ""),
-      phone.startsWith("0") ? "90" + phone.substring(1) : phone,
-      phone.startsWith("+90") ? phone.substring(3) : phone,
-    ];
+    const rawPhone = decodeURIComponent(req.params.phone || "").trim();
+    const digits = rawPhone.replace(/\D/g, "");
+
+    if (digits.length < 7) {
+      return res.status(400).json({
+        success: false,
+        message: "Lütfen geçerli bir telefon numarası girin.",
+      });
+    }
+
+    // Extract last 10 digits (standard TR mobile format: 5XXXXXXXXX)
+    const last10 = digits.length >= 10 ? digits.slice(-10) : digits;
+    const phoneVariants = Array.from(
+      new Set([
+        rawPhone,
+        digits,
+        last10,
+        `0${last10}`,
+        `90${last10}`,
+        `+90${last10}`,
+        `+90 ${last10.slice(0, 3)} ${last10.slice(3, 6)} ${last10.slice(6, 8)} ${last10.slice(8)}`,
+        `0${last10.slice(0, 3)} ${last10.slice(3, 6)} ${last10.slice(6, 8)} ${last10.slice(8)}`,
+      ])
+    );
+
+    // Match either exact variants or regex ending with last10 digits
+    const escapedLast10 = last10.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const flexiblePattern = new RegExp(escapedLast10.split("").join("\\D*") + "$");
+
+    const matchingCustomers = await Customer.find({
+      $or: [
+        { phone: { $in: phoneVariants } },
+        { phone: { $regex: flexiblePattern } },
+      ],
+    }).lean();
+
+    const customerIds = matchingCustomers.map((c) => c._id);
 
     const appointments = await Appointment.find({
-      customer_phone: { $in: phoneVariants },
+      $or: [
+        { customer_phone: { $in: phoneVariants } },
+        { customer_phone: { $regex: flexiblePattern } },
+        ...(customerIds.length > 0 ? [{ customer_id: { $in: customerIds } }] : []),
+      ],
     })
       .populate("service_id")
-      .sort({ starts_at: -1 });
+      .sort({ starts_at: -1 })
+      .lean();
 
-    res.json({ success: true, count: appointments.length, data: appointments });
+    // Enrich appointments with business details
+    const businessIds = Array.from(new Set(appointments.map((a) => a.business_id).filter(Boolean)));
+    const businesses = await Business.find({ business_id: { $in: businessIds } })
+      .select("business_id name slug logo_url phone address theme_color reward_threshold bookingSettings")
+      .lean();
+    const businessMap = new Map(businesses.map((b) => [b.business_id, b]));
+
+    const customerMap = new Map(matchingCustomers.map((c) => [c._id.toString(), c]));
+
+    const enriched = appointments.map((apt) => {
+      const biz = businessMap.get(apt.business_id) || null;
+      const cust = apt.customer_id ? customerMap.get(apt.customer_id.toString()) : null;
+      return {
+        ...apt,
+        business: biz
+          ? {
+              business_id: biz.business_id,
+              name: biz.name,
+              slug: biz.slug,
+              logo_url: biz.logo_url || "",
+              phone: biz.phone || "",
+              address: biz.address || "",
+              theme_color: biz.theme_color || "#3B82F6",
+              reward_threshold: biz.reward_threshold || 10,
+              bookingSettings: biz.bookingSettings || { cancellationBuffer: 120 },
+            }
+          : null,
+        customer_name: cust?.name || "",
+        customer_loyalty_points: cust?.loyalty_points || 0,
+      };
+    });
+
+    const primaryCustomer = matchingCustomers[0]
+      ? {
+          name: matchingCustomers[0].name,
+          phone: matchingCustomers[0].phone,
+          total_loyalty_points: matchingCustomers.reduce((sum, c) => sum + (c.loyalty_points || 0), 0),
+        }
+      : null;
+
+    res.json({
+      success: true,
+      count: enriched.length,
+      customer: primaryCustomer,
+      data: enriched,
+    });
   }),
 );
 

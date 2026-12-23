@@ -1,19 +1,82 @@
 import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { Calendar, Clock, Star, CheckCircle, XCircle, Clock3, AlertCircle, Download, Globe, Plus, MapPin, Info, ArrowRight, Phone, Video } from "lucide-react";
+import { useParams, useNavigate, Link } from "react-router-dom";
+import toast from "react-hot-toast";
+import {
+  Calendar,
+  Clock,
+  Star,
+  CheckCircle,
+  XCircle,
+  Clock3,
+  AlertCircle,
+  Download,
+  Globe,
+  Plus,
+  MapPin,
+  Info,
+  ArrowRight,
+  Phone,
+  Video,
+  Sun,
+  Moon,
+  Search,
+  Building2,
+  User,
+} from "lucide-react";
 import api from "../api/client";
+import { useTheme } from "../context/ThemeContext";
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 const statusConfig = {
-  pending: { label: "Bekliyor", icon: Clock3, color: "bg-amber-100 text-amber-700 border-amber-200", bgColor: "bg-amber-50" },
-  approved: { label: "Onaylandı", icon: CheckCircle, color: "bg-emerald-100 text-emerald-700 border-emerald-200", bgColor: "bg-emerald-50" },
-  completed: { label: "Tamamlandı", icon: CheckCircle, color: "bg-indigo-100 text-indigo-700 border-indigo-200", bgColor: "bg-indigo-50" },
-  cancelled: { label: "İptal Edildi", icon: XCircle, color: "bg-rose-100 text-rose-700 border-rose-200", bgColor: "bg-rose-50" },
-  no_show: { label: "Gelmedi", icon: XCircle, color: "bg-slate-100 text-slate-700 border-slate-200", bgColor: "bg-slate-50" }
+  pending: {
+    label: "Onay Bekliyor",
+    icon: Clock3,
+    badge: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-500/30",
+    banner: "bg-amber-50/90 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30",
+    iconBox: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
+  },
+  approved: {
+    label: "Onaylandı",
+    icon: CheckCircle,
+    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30",
+    banner: "bg-emerald-50/90 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30",
+    iconBox: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+  },
+  confirmed: {
+    label: "Onaylandı",
+    icon: CheckCircle,
+    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30",
+    banner: "bg-emerald-50/90 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30",
+    iconBox: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+  },
+  completed: {
+    label: "Tamamlandı",
+    icon: CheckCircle,
+    badge: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30",
+    banner: "bg-indigo-50/90 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30",
+    iconBox: "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300",
+  },
+  cancelled: {
+    label: "İptal Edildi",
+    icon: XCircle,
+    badge: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300 border-rose-200 dark:border-rose-500/30",
+    banner: "bg-rose-50/90 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30",
+    iconBox: "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300",
+  },
+  no_show: {
+    label: "Gelmedi",
+    icon: XCircle,
+    badge: "bg-slate-200 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300 border-slate-300 dark:border-slate-600",
+    banner: "bg-slate-100 dark:bg-slate-800/60 border-slate-200 dark:border-white/[0.1]",
+    iconBox: "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300",
+  },
 };
 
 const AppointmentTrackingPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   const [data, setData] = useState(null);
   const [appointments, setAppointments] = useState([]);
@@ -25,41 +88,45 @@ const AppointmentTrackingPage = () => {
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
   const [isRescheduling, setIsRescheduling] = useState(false);
+  const [logoError, setLogoError] = useState(false);
+
+  const fetchAppointment = async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const response = await api.get(`/booking/track/${id}`);
+
+      if (response.data.success) {
+        setData(response.data.data);
+        if (response.data.data.customer?.phone) {
+          const allResponse = await api.get(
+            `/booking/customer/${encodeURIComponent(response.data.data.customer.phone)}`
+          );
+          if (allResponse.data.success) {
+            setAppointments(allResponse.data.data || []);
+          }
+        }
+      } else {
+        setError(response.data.message || "Randevu bulunamadı");
+      }
+    } catch (err) {
+      setError("Randevu bilgisi yüklenirken bağlantı hatası oluştu.");
+      console.error("Appointment fetch error:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchAppointment = async () => {
-      try {
-        setLoading(true);
-        const response = await api.get(`/booking/track/${id}`);
-
-        if (response.data.success) {
-          setData(response.data.data);
-          if (response.data.data.customer?.phone) {
-            const allResponse = await api.get(`/booking/customer/${response.data.data.customer.phone}`);
-            if (allResponse.data.success) {
-              setAppointments(allResponse.data.data || []);
-            }
-          }
-        } else {
-          setError(response.data.message || "Randevu bulunamadı");
-        }
-      } catch (err) {
-        setError("Sunucu bağlantı hatası");
-        console.error("Appointment fetch error:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     if (id) fetchAppointment();
   }, [id]);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B0C10] text-slate-900 dark:text-slate-100">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-          <p className="text-slate-600 font-medium">Yükleniyor...</p>
+          <div className="inline-block animate-spin rounded-full h-10 w-10 border-2 border-indigo-600 border-t-transparent mb-4"></div>
+          <p className="text-slate-600 dark:text-slate-400 font-medium text-sm">Randevu detayları yükleniyor...</p>
         </div>
       </div>
     );
@@ -67,13 +134,21 @@ const AppointmentTrackingPage = () => {
 
   if (error || !data) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 px-4">
-        <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
-          <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="w-8 h-8 text-red-600" />
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B0C10] px-4">
+        <div className="bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/[0.08] rounded-3xl shadow-sm p-8 max-w-md w-full text-center">
+          <div className="w-16 h-16 rounded-full bg-rose-100 dark:bg-rose-500/15 flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-8 h-8 text-rose-600 dark:text-rose-400" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-800 mb-2">Randevu Bulunamadı</h2>
-          <p className="text-slate-600 mb-6">{error || "Bağlantı hatası oluştu."}</p>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">Randevu Bulunamadı</h2>
+          <p className="text-slate-600 dark:text-slate-400 mb-6 text-sm">{error || "Bağlantı hatası oluştu."}</p>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <Link to="/randevu-sorgula" className="btn-primary flex-1">
+              Randevu Sorgula
+            </Link>
+            <Link to="/" className="btn-soft flex-1">
+              Ana Sayfa
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -81,6 +156,7 @@ const AppointmentTrackingPage = () => {
 
   const { appointment, service, business, customer } = data;
   const businessData = business || {};
+  const accentColor = businessData.theme_color || "#4F46E5";
   const statusInfo = statusConfig[appointment.status] || statusConfig.pending;
   const StatusIcon = statusInfo.icon;
 
@@ -90,22 +166,22 @@ const AppointmentTrackingPage = () => {
       const response = await api.patch(`/booking/track/${appointmentId}/cancel`);
 
       if (response.data.success) {
-        alert("Randevu başarıyla iptal edildi");
-        window.location.reload();
+        toast.success("Randevunuz başarıyla iptal edildi.");
+        setShowCancelModal(false);
+        await fetchAppointment();
       } else {
-        alert(response.data.message || "İptal işlemi başarısız");
+        toast.error(response.data.message || "İptal işlemi başarısız.");
       }
-    } catch (err) {
-      alert("Sunucu bağlantı hatası");
+    } catch {
+      toast.error("Sunucu bağlantı hatası.");
     } finally {
       setCancelling(null);
-      setShowCancelModal(false);
     }
   };
 
   const handleReschedule = async () => {
     if (!rescheduleDate || !rescheduleTime) {
-      alert("Lütfen yeni tarih ve saat seçin.");
+      toast.error("Lütfen yeni tarih ve saat seçin.");
       return;
     }
     setIsRescheduling(true);
@@ -120,282 +196,460 @@ const AppointmentTrackingPage = () => {
       });
 
       if (response.data.success) {
-        alert("Randevunuz başarıyla ertelendi, işletme onayına sunuldu.");
+        toast.success("Randevunuz başarıyla güncellendi.");
         setShowReschedulePopup(false);
-        window.location.reload();
+        await fetchAppointment();
       } else {
-        alert(response.data.message || "Erteleme işlemi başarısız oldu.");
+        toast.error(response.data.message || "Erteleme işlemi başarısız oldu.");
       }
-    } catch (error) {
-      alert("Sunucu bağlantı hatası");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Sunucu bağlantı hatası.");
     } finally {
       setIsRescheduling(false);
     }
   };
 
   const canCancelAppointment = (apt) => {
-    if (!apt.starts_at || apt.status === 'completed' || apt.status === 'cancelled') return false;
+    if (!apt.starts_at || apt.status === "completed" || apt.status === "cancelled") return false;
     const diffMinutes = (new Date(apt.starts_at) - new Date()) / (1000 * 60);
     const cancellationBuffer = businessData?.bookingSettings?.cancellationBuffer || 120;
     return diffMinutes >= cancellationBuffer;
   };
 
-  const formatDate = (dateString) => new Date(dateString).toLocaleDateString("tr-TR", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  const formatTime = (dateString) => new Date(dateString).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const formatDate = (dateString) =>
+    new Date(dateString).toLocaleDateString("tr-TR", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  const formatTime = (dateString) =>
+    new Date(dateString).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
   return (
-    <div className="min-h-screen py-8 px-4 bg-gradient-to-br from-slate-50 to-slate-100">
-      <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#0B0C10] dark:text-slate-100 transition-colors duration-200 pb-12">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-white/[0.08] ios-glass">
+        <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 dark:text-slate-200 dark:hover:text-indigo-400 transition-colors"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#007AFF] to-indigo-600 text-white">
+              <Calendar className="h-4 w-4" />
+            </span>
+            <span className="hidden sm:inline">Tam Vaktinde</span>
+          </Link>
 
-        {/* Üst Alan */}
-        <div className="text-center mb-8">
-          {businessData?.logo_url && (
-            <div className="mb-4">
-              <img src={businessData.logo_url} alt={`${businessData.name} Logo`} className="h-20 w-auto mx-auto object-contain rounded-xl shadow-sm" />
-            </div>
-          )}
-          <h1 className="text-3xl font-bold text-slate-800 mb-2">Randevu Takip</h1>
-          <p className="text-slate-600">Randevu durumunuzu buradan takip edebilirsiniz</p>
-          {businessData?.slug && (
-            <button onClick={() => navigate(`/${businessData.slug}`)} className="mt-4 inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors shadow-sm">
-              <Plus className="w-5 h-5" /> Yeni Randevu Al
+          <div className="flex items-center gap-2">
+            <Link
+              to={customer?.phone ? `/randevu-sorgula?phone=${encodeURIComponent(customer.phone)}` : "/randevu-sorgula"}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#1C1F29] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.1] transition-colors"
+            >
+              <Search className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>Müşteri Portalı</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={resolvedTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#1C1F29] text-slate-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.1] transition-colors"
+            >
+              {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-          )}
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-2xl mx-auto px-4 pt-6 sm:pt-8 space-y-5">
+        {/* Hero Header */}
+        <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-6 text-center">
+          <div className="flex justify-center mb-3">
+            {businessData?.logo_url && !logoError ? (
+              <div className="h-20 w-20 rounded-2xl bg-slate-50 dark:bg-[#1E212B] border border-slate-200/80 dark:border-white/[0.1] p-2 flex items-center justify-center overflow-hidden">
+                <img
+                  src={businessData.logo_url}
+                  alt={`${businessData.name} Logo`}
+                  className="max-h-full max-w-full object-contain rounded-xl"
+                  onError={() => setLogoError(true)}
+                />
+              </div>
+            ) : (
+              <div
+                className="h-16 w-16 rounded-2xl flex items-center justify-center text-white shadow-sm"
+                style={{ backgroundColor: accentColor }}
+              >
+                <Building2 className="h-7 w-7" />
+              </div>
+            )}
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+            {businessData?.name || "Randevu Detayı"}
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            Randevu durumunuzu ve tüm detayları buradan takip edebilirsiniz.
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            {businessData?.slug && (
+              <button
+                type="button"
+                onClick={() => navigate(`/${businessData.slug}`)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 text-white text-sm font-semibold rounded-xl shadow-sm hover:opacity-95 transition-opacity"
+                style={{ backgroundColor: accentColor }}
+              >
+                <Plus className="w-4 h-4" /> Yeni Randevu Al
+              </button>
+            )}
+            <Link
+              to={customer?.phone ? `/randevu-sorgula?phone=${encodeURIComponent(customer.phone)}` : "/randevu-sorgula"}
+              className="btn-secondary text-sm py-2.5"
+            >
+              Tüm Randevularım
+            </Link>
+          </div>
         </div>
 
-        {/* Durum Kartı */}
-        <div className={`rounded-2xl shadow-lg p-6 mb-6 ${statusInfo.bgColor} border-2 ${statusInfo.color}`}>
+        {/* Status Banner */}
+        <div className={`rounded-2xl border p-5 ${statusInfo.banner}`}>
           <div className="flex items-center gap-4">
-            <div className={`p-3 rounded-xl bg-white/60 backdrop-blur-sm ${statusInfo.color}`}>
+            <div className={`p-3 rounded-xl ${statusInfo.iconBox}`}>
               <StatusIcon className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-600 mb-1">Randevu Durumu</p>
-              <p className="text-2xl font-bold text-slate-800">{statusInfo.label}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Randevu Durumu
+              </p>
+              <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                {statusInfo.label}
+              </p>
             </div>
           </div>
         </div>
 
-        {/* İşletme Bilgileri */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-slate-100">
-          <h2 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2">
-            <MapPin className="w-5 h-5 text-blue-600" /> İşletme Bilgileri
+        {/* Appointment Info Card */}
+        <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-6">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.08]">
+            <Clock className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            Randevu Bilgileri
           </h2>
-          <div className="space-y-4">
-            <div>
-              <p className="text-sm text-slate-500">İşletme Adı</p>
-              <p className="text-lg font-bold text-slate-800">{businessData?.name || "İşletme"}</p>
-            </div>
 
-            {businessData?.about_text && (
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <p className="text-sm font-medium text-slate-500 flex items-center gap-1 mb-1">
-                  <Info className="w-4 h-4 text-blue-500" /> Hakkımızda
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="flex items-start gap-3 rounded-2xl bg-slate-50 dark:bg-[#1C1F29] p-3.5 border border-slate-100 dark:border-white/[0.06]">
+              <div className="p-2 rounded-xl bg-indigo-100/80 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Tarih</p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+                  {formatDate(appointment.starts_at)}
                 </p>
-                <p className="text-slate-700 text-sm leading-relaxed">{businessData.about_text}</p>
               </div>
-            )}
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              {businessData?.phone && (
-                <div>
-                  <p className="text-sm text-slate-500">Telefon</p>
-                  <p className="text-base font-semibold text-slate-800">{businessData.phone}</p>
-                </div>
-              )}
-              {businessData?.map_url && (
-                <div className="flex items-end">
-                  <a href={businessData.map_url} target="_blank" rel="noopener noreferrer" className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-colors shadow-sm text-sm">
-                    📍 Haritada Gör
-                  </a>
-                </div>
-              )}
+            <div className="flex items-start gap-3 rounded-2xl bg-slate-50 dark:bg-[#1C1F29] p-3.5 border border-slate-100 dark:border-white/[0.06]">
+              <div className="p-2 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Saat</p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5 tabular-nums">
+                  {formatTime(appointment.starts_at)} – {formatTime(appointment.ends_at)}
+                </p>
+              </div>
             </div>
-          </div>
-        </div>
 
-        {/* Randevu Detay Kartı */}
-        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-slate-100">
-          <h2 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2">
-            <Clock className="w-5 h-5 text-blue-600" /> Randevu Bilgileri
-          </h2>
-          <div className="space-y-4">
-            <div className="flex items-start gap-4">
-              <div className="p-2 bg-blue-50 rounded-lg text-blue-600"><Calendar className="w-5 h-5" /></div>
-              <div>
-                <p className="text-sm text-slate-500 mb-0.5">Tarih</p>
-                <p className="text-base font-semibold text-slate-800">{formatDate(appointment.starts_at)}</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4">
-              <div className="p-2 bg-blue-50 rounded-lg text-blue-600"><Clock className="w-5 h-5" /></div>
-              <div>
-                <p className="text-sm text-slate-500 mb-0.5">Saat</p>
-                <p className="text-base font-semibold text-slate-800">{formatTime(appointment.starts_at)} - {formatTime(appointment.ends_at)}</p>
-              </div>
-            </div>
             {service && (
-              <div className="flex items-start gap-4">
-                <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600"><CheckCircle className="w-5 h-5" /></div>
+              <div className="flex items-start gap-3 rounded-2xl bg-slate-50 dark:bg-[#1C1F29] p-3.5 border border-slate-100 dark:border-white/[0.06] sm:col-span-2">
+                <div className="p-2 rounded-xl bg-emerald-100/80 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle className="w-4 h-4" />
+                </div>
                 <div className="flex-1">
-                  <p className="text-sm text-slate-500 mb-0.5">Hizmet</p>
-                  <p className="text-base font-semibold text-slate-800">{service.name}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Hizmet</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+                    {service.name}
+                  </p>
+                  {service.duration && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Süre: {service.duration} dk
+                    </p>
+                  )}
                 </div>
                 {service.price && (
                   <div className="text-right">
-                    <p className="text-sm text-slate-500 mb-0.5">Fiyat</p>
-                    <p className="text-base font-bold text-emerald-600">{service.price} TL</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Tutar</p>
+                    <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+                      {service.price} TL
+                    </p>
                   </div>
                 )}
               </div>
             )}
+
+            {customer?.name && (
+              <div className="flex items-start gap-3 rounded-2xl bg-slate-50 dark:bg-[#1C1F29] p-3.5 border border-slate-100 dark:border-white/[0.06] sm:col-span-2">
+                <div className="p-2 rounded-xl bg-violet-100/80 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400">
+                  <User className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Müşteri</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+                    {customer.name} {customer.phone ? `• ${customer.phone}` : ""}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Google Meet Butonu */}
+        {/* Google Meet */}
         {appointment.meet_url && (
-          <div className="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl shadow-lg p-6 mb-6 border border-indigo-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-white/20 rounded-xl backdrop-blur-sm">
+          <div className="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-3xl shadow-md p-5 text-white">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="p-3 bg-white/15 rounded-2xl">
                   <Video className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <p className="text-white font-semibold text-lg">Google Meet ile Katıl</p>
-                  <p className="text-indigo-100 text-sm">Randevunuz için video görüşme odası hazır</p>
+                  <p className="font-bold text-base">Google Meet ile Katıl</p>
+                  <p className="text-indigo-100 text-xs mt-0.5">
+                    Online görüşme odanız hazır
+                  </p>
                 </div>
               </div>
               <a
                 href={appointment.meet_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white text-indigo-600 font-bold rounded-xl hover:bg-indigo-50 transition-colors shadow-md"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-white text-indigo-700 font-bold rounded-xl hover:bg-indigo-50 transition-colors text-sm"
               >
-                💻 Katıl
+                Görüşmeye Katıl
               </a>
             </div>
           </div>
         )}
 
-        {/* Takvime Ekle */}
-        {(appointment.status === "pending" || appointment.status === "approved" || appointment.status === "confirmed" || appointment.status === "completed") && (
-          <div className="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-slate-100">
-            <h2 className="text-lg font-semibold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2">
-              <Calendar className="w-5 h-5 text-blue-600" /> Takvime Ekle
+        {/* Business Details */}
+        <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-6">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.08]">
+            <MapPin className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            İşletme Bilgileri
+          </h2>
+          <div className="space-y-3.5">
+            {businessData?.about_text && (
+              <div className="bg-slate-50 dark:bg-[#1C1F29] p-4 rounded-2xl border border-slate-100 dark:border-white/[0.06]">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1">
+                  <Info className="w-3.5 h-3.5 text-indigo-500" /> Hakkımızda
+                </p>
+                <p className="text-slate-700 dark:text-slate-300 text-sm leading-relaxed">
+                  {businessData.about_text}
+                </p>
+              </div>
+            )}
+
+            {businessData?.address && (
+              <p className="text-sm text-slate-600 dark:text-slate-300 flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                <span>{businessData.address}</span>
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              {businessData?.phone && (
+                <a
+                  href={`tel:${businessData.phone}`}
+                  className="btn-secondary flex-1 gap-2 text-sm"
+                >
+                  <Phone className="w-4 h-4 text-emerald-500" />
+                  <span>{businessData.phone}</span>
+                </a>
+              )}
+              {businessData?.map_url && (
+                <a
+                  href={businessData.map_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary flex-1 gap-2 text-sm"
+                >
+                  <MapPin className="w-4 h-4" />
+                  <span>Haritada Gör</span>
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Add to Calendar */}
+        {["pending", "approved", "confirmed", "completed"].includes(appointment.status) && (
+          <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-6">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.08]">
+              <Calendar className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+              Takvime Ekle
             </h2>
-            <div className="flex gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <a
-                href={`https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`${businessData?.name || 'İşletme'} - ${service?.name || 'Randevu'}`)}&dates=${new Date(appointment.starts_at).toISOString().replace(/-|:|\.\d\d\d/g, "")}/${new Date(appointment.ends_at).toISOString().replace(/-|:|\.\d\d\d/g, "")}&details=${encodeURIComponent(`Müşteri: ${customer?.name || ''}\nTelefon: ${customer?.phone || ''}\nHizmet: ${service?.name || ''}`)}&location=${encodeURIComponent(businessData?.address || '')}`}
+                href={`https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+                  `${businessData?.name || "İşletme"} - ${service?.name || "Randevu"}`
+                )}&dates=${new Date(appointment.starts_at)
+                  .toISOString()
+                  .replace(/-|:|\.\d\d\d/g, "")}/${new Date(appointment.ends_at)
+                  .toISOString()
+                  .replace(/-|:|\.\d\d\d/g, "")}&details=${encodeURIComponent(
+                  `Müşteri: ${customer?.name || ""}\nTelefon: ${customer?.phone || ""}\nHizmet: ${service?.name || ""}`
+                )}&location=${encodeURIComponent(businessData?.address || "")}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors shadow-sm"
+                className="btn-primary gap-2 text-sm"
               >
-                <Globe className="w-5 h-5" />
+                <Globe className="w-4 h-4" />
                 Google Takvim
               </a>
               <a
-                href={`${import.meta.env.VITE_API_URL}/calendar/appointment/${id}/download.ics`}
+                href={`${API_BASE}/calendar/appointment/${id}/download.ics`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl transition-colors shadow-sm"
+                className="btn-secondary gap-2 text-sm"
               >
-                <Download className="w-5 h-5" />
-                .ics İndir
+                <Download className="w-4 h-4" />
+                Apple / Outlook (.ics)
               </a>
             </div>
-            <p className="text-xs text-slate-500 mt-3 text-center">
-              .ics dosyasını Apple Calendar, Outlook veya diğer takvim uygulamalarına içe aktarabilirsiniz.
-            </p>
           </div>
         )}
 
-        {/* İşlem Butonları */}
-        {(appointment.status === "pending" || appointment.status === "approved" || appointment.status === "confirmed") && (
-          <div className="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-slate-100">
-            <div className="flex gap-4">
-              <button onClick={() => setShowCancelModal(true)} disabled={!canCancelAppointment(appointment)} className={`flex-1 px-4 py-3 rounded-xl font-medium transition-colors ${!canCancelAppointment(appointment) ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200' : 'bg-red-50 text-red-600 hover:bg-red-100 border-2 border-red-200'}`}>
-                İptal Et
+        {/* Action Buttons */}
+        {["pending", "approved", "confirmed"].includes(appointment.status) && (
+          <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-6">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(true)}
+                disabled={!canCancelAppointment(appointment)}
+                className={`flex-1 px-4 py-3 rounded-xl font-semibold text-sm transition-colors ${
+                  !canCancelAppointment(appointment)
+                    ? "bg-slate-100 dark:bg-white/[0.06] text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-white/[0.06]"
+                    : "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30"
+                }`}
+              >
+                Randevuyu İptal Et
               </button>
-              <button onClick={() => setShowReschedulePopup(true)} className="flex-1 px-4 py-3 bg-slate-800 text-white hover:bg-slate-900 rounded-xl font-medium transition-colors border border-slate-800 shadow-sm">
-                Ertele
+              <button
+                type="button"
+                onClick={() => setShowReschedulePopup(true)}
+                className="flex-1 btn-primary text-sm"
+              >
+                Tarihi / Saati Ertele
               </button>
             </div>
             {!canCancelAppointment(appointment) && (
-              <p className="text-xs text-red-600 mt-3 text-center flex items-center justify-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" /> Randevunuza çok az kaldığı için buradan iptal edilemez.
+              <p className="text-xs text-rose-600 dark:text-rose-400 mt-3 text-center flex items-center justify-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5" />
+                Randevunuza çok az kaldığı için online iptal süresi dolmuştur.
               </p>
             )}
           </div>
         )}
 
-        {/* Sadakat Puanı */}
-        <div className="bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 rounded-2xl shadow-lg p-6 border-2 border-amber-200 mb-6">
-          <h2 className="text-lg font-semibold text-amber-900 mb-4 flex items-center gap-2">
-            <Star className="w-5 h-5 text-amber-600 fill-amber-500" /> Sadakat Puanı
-          </h2>
+        {/* Loyalty Card */}
+        {businessData?.is_loyalty_enabled !== false && (
+          <div className="bg-amber-50/90 dark:bg-amber-500/10 rounded-3xl border border-amber-200 dark:border-amber-500/30 p-6">
+            <h2 className="text-base font-bold text-amber-900 dark:text-amber-300 mb-4 flex items-center gap-2">
+              <Star className="w-5 h-5 text-amber-500 fill-amber-500" /> Sadakat Puanı
+            </h2>
 
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-md">
-                <Star className="w-6 h-6 text-white" />
-              </div>
+            <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-sm text-amber-700 mb-0.5">Toplam Puan</p>
-                <p className="text-2xl font-bold text-amber-600">{customer?.loyalty_points || 0}</p>
+                <p className="text-xs text-amber-800/80 dark:text-amber-300/80">Toplam Puanınız</p>
+                <p className="text-2xl font-bold text-amber-700 dark:text-amber-300 tabular-nums">
+                  {customer?.loyalty_points || 0}
+                </p>
               </div>
-            </div>
-            <div className="text-right">
-              <p className="text-sm text-amber-700 mb-0.5">Hedef</p>
-              <div className="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 rounded-full text-sm font-semibold text-amber-600">
-                {businessData?.reward_threshold || 10} puan
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-2">
-            <div className="w-full bg-amber-200 rounded-full h-3 overflow-hidden border border-amber-300">
-              <div className="bg-gradient-to-r from-amber-400 to-orange-500 h-full transition-all duration-500" style={{ width: `${Math.min(((customer?.loyalty_points || 0) / (businessData?.reward_threshold || 10)) * 100, 100)}%` }} />
-            </div>
-          </div>
-
-          {/* NXA Ödül Kodu */}
-          {customer?.loyalty_points >= (businessData?.reward_threshold || 10) && (
-            <div className="mt-5 p-4 bg-white rounded-xl border-2 border-amber-400 shadow-sm text-center animate-pulse">
-              <p className="text-base font-bold text-amber-900">🎉 Tebrikler! Bedava Hizmet Kazandınız!</p>
-              <p className="text-xs text-slate-600 mt-1 mb-2">Sıfırlama işlemi için bu kodu işletmeye iletin:</p>
-              <div className="bg-slate-50 py-2.5 rounded-lg border-2 border-dashed border-amber-500">
-                <span className="text-2xl font-black text-amber-600 tracking-widest">
-                  NXA-{(customer?._id || id).toString().slice(-4).toUpperCase()}
+              <div className="text-right">
+                <p className="text-xs text-amber-800/80 dark:text-amber-300/80">Hedef</p>
+                <span className="inline-block px-3 py-1 bg-amber-100 dark:bg-amber-500/20 rounded-full text-xs font-bold text-amber-800 dark:text-amber-300">
+                  {businessData?.reward_threshold || 10} puan
                 </span>
               </div>
             </div>
-          )}
-        </div>
 
-        {/* Diğer Randevularınız */}
+            <div className="w-full bg-amber-200/70 dark:bg-amber-950/60 rounded-full h-3 overflow-hidden">
+              <div
+                className="bg-gradient-to-r from-amber-400 to-orange-500 h-full transition-all duration-500"
+                style={{
+                  width: `${Math.min(
+                    ((customer?.loyalty_points || 0) / (businessData?.reward_threshold || 10)) * 100,
+                    100
+                  )}%`,
+                }}
+              />
+            </div>
+
+            {customer?.loyalty_points >= (businessData?.reward_threshold || 10) && (
+              <div className="mt-4 p-4 bg-white dark:bg-[#16181F] rounded-2xl border border-amber-300 dark:border-amber-500/40 text-center">
+                <p className="text-sm font-bold text-amber-900 dark:text-amber-300">
+                  Tebrikler! Ödül Kazandınız!
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 mb-2">
+                  Kullanmak için kodu işletmeye iletin:
+                </p>
+                <div className="bg-slate-50 dark:bg-[#1C1F29] py-2 rounded-xl border border-dashed border-amber-400">
+                  <span className="text-xl font-black text-amber-600 dark:text-amber-400 tracking-widest">
+                    NXA-{(customer?._id || id).toString().slice(-4).toUpperCase()}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Other Appointments */}
         {appointments.length > 1 && (
-          <div className="bg-white rounded-2xl shadow-lg p-6 mb-6 border border-slate-100">
-            <h2 className="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2 border-b pb-2">
-              <Calendar className="w-5 h-5 text-blue-600" /> Tüm Randevularınız
+          <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-6">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-white/[0.08]">
+              <Calendar className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+              Diğer Randevularınız ({appointments.length})
             </h2>
-            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin">
+            <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
               {appointments.map((apt) => {
                 const aptStatus = statusConfig[apt.status] || statusConfig.pending;
                 const isCurrent = apt._id === (appointment.id || id);
 
                 return (
-                  <div key={apt._id} className={`p-4 rounded-xl border-2 transition-all ${isCurrent ? 'border-blue-500 bg-blue-50/50 shadow-sm' : 'border-slate-100 bg-white hover:border-slate-200'}`}>
-                    <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${aptStatus.color}`}>{aptStatus.label}</span>
-                          {isCurrent && <span className="text-[10px] bg-blue-600 text-white px-2 py-0.5 rounded-full font-bold">Şu anki</span>}
+                  <div
+                    key={apt._id}
+                    className={`p-3.5 rounded-2xl border transition-all ${
+                      isCurrent
+                        ? "border-indigo-500 bg-indigo-50/60 dark:bg-indigo-500/10"
+                        : "border-slate-200/80 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#1C1F29]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border ${aptStatus.badge}`}>
+                            {aptStatus.label}
+                          </span>
+                          {isCurrent && (
+                            <span className="text-[10px] bg-indigo-600 text-white px-2 py-0.5 rounded-full font-bold">
+                              Görüntülenen
+                            </span>
+                          )}
                         </div>
-                        <p className="text-sm font-semibold text-slate-800">{formatDate(apt.starts_at)}</p>
-                        <p className="text-xs text-slate-500">{formatTime(apt.starts_at)} - {apt.service_id?.name || "Hizmet"}</p>
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                          {formatDate(apt.starts_at)}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {formatTime(apt.starts_at)} • {apt.service_id?.name || "Hizmet"}
+                        </p>
                       </div>
                       {!isCurrent && (
-                        <button onClick={() => { navigate(`/randevu/${apt._id}`); window.location.reload(); }} className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 rounded-lg text-xs font-semibold transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/randevu/${apt._id}`)}
+                          className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-[#252936] border border-slate-200 dark:border-white/[0.1] hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition-colors"
+                        >
                           Detay <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -406,60 +660,86 @@ const AppointmentTrackingPage = () => {
             </div>
           </div>
         )}
-
-        {/* ALTA İŞLETME NUMARASI VE FOOTER EKLENDİ */}
-        <div className="text-center mt-8 text-slate-500 text-sm">
-          <p>Randevu durumunuz değiştiğinde bu sayfa otomatik güncellenecektir.</p>
-          {businessData?.phone && (
-            <div className="mt-4 flex flex-col items-center justify-center gap-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">İşletme İletişim</p>
-              <a href={`tel:${businessData.phone}`} className="inline-flex items-center gap-2 px-4 py-2 bg-slate-200/60 hover:bg-slate-300 text-slate-700 rounded-full font-bold transition-colors">
-                <Phone className="w-4 h-4 text-slate-600" />
-                {businessData.name || "İşletme"} - {businessData.phone}
-              </a>
-            </div>
-          )}
-        </div>
-
       </div>
 
-      {/* İptal Modalı */}
+      {/* Cancel Modal */}
       {showCancelModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl p-6 max-w-md w-full">
-            <h3 className="text-xl font-bold text-slate-800 mb-2">Randevuyu İptal Et</h3>
-            <p className="text-slate-600 text-sm mb-6">Bu randevuyu iptal etmek istediğinize emin misiniz? Bu işlem geri alınamaz.</p>
+          <div className="bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/[0.08] rounded-3xl shadow-2xl p-6 max-w-md w-full animate-ios-zoom">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Randevuyu İptal Et</h3>
+            <p className="text-slate-600 dark:text-slate-300 text-sm mb-6">
+              Bu randevuyu iptal etmek istediğinize emin misiniz? Bu işlem geri alınamaz.
+            </p>
             <div className="flex gap-3">
-              <button onClick={() => setShowCancelModal(false)} className="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-colors">Vazgeç</button>
-              <button onClick={() => handleCancelAppointment(appointment.id || id)} className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-medium hover:bg-red-700 transition-colors">
-                {cancelling ? 'İşleniyor...' : 'Evet, İptal Et'}
+              <button
+                type="button"
+                onClick={() => setShowCancelModal(false)}
+                className="flex-1 btn-soft"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCancelAppointment(appointment.id || id)}
+                disabled={Boolean(cancelling)}
+                className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold text-sm transition-colors disabled:opacity-50"
+              >
+                {cancelling ? "İşleniyor..." : "Evet, İptal Et"}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Erteleme Modalı */}
+      {/* Reschedule Modal */}
       {showReschedulePopup && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl p-6 max-w-md w-full">
-            <h3 className="text-xl font-bold text-slate-800 mb-2">Randevuyu Ertele</h3>
-            <p className="text-slate-600 text-sm mb-5">Lütfen yeni tarih ve saat seçin. İşlem dükkan onayına düşecektir.</p>
+          <div className="bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/[0.08] rounded-3xl shadow-2xl p-6 max-w-md w-full animate-ios-zoom">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">Randevuyu Ertele</h3>
+            <p className="text-slate-600 dark:text-slate-400 text-sm mb-5">
+              Lütfen yeni tarih ve saat seçin.
+            </p>
 
             <div className="space-y-4 mb-6">
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Yeni Tarih</label>
-                <input type="date" value={rescheduleDate} onChange={(e) => setRescheduleDate(e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" min={new Date().toISOString().split("T")[0]} />
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Yeni Tarih
+                </label>
+                <input
+                  type="date"
+                  value={rescheduleDate}
+                  onChange={(e) => setRescheduleDate(e.target.value)}
+                  className="input"
+                  min={new Date().toISOString().split("T")[0]}
+                />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-500 mb-1">Yeni Saat</label>
-                <input type="time" value={rescheduleTime} onChange={(e) => setRescheduleTime(e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  Yeni Saat
+                </label>
+                <input
+                  type="time"
+                  value={rescheduleTime}
+                  onChange={(e) => setRescheduleTime(e.target.value)}
+                  className="input"
+                />
               </div>
             </div>
 
             <div className="flex gap-3">
-              <button onClick={() => setShowReschedulePopup(false)} className="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200">İptal</button>
-              <button disabled={!rescheduleDate || !rescheduleTime || isRescheduling} onClick={handleReschedule} className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+              <button
+                type="button"
+                onClick={() => setShowReschedulePopup(false)}
+                className="flex-1 btn-soft"
+              >
+                İptal
+              </button>
+              <button
+                type="button"
+                disabled={!rescheduleDate || !rescheduleTime || isRescheduling}
+                onClick={handleReschedule}
+                className="flex-1 btn-primary"
+              >
                 {isRescheduling ? "İşleniyor..." : "Onayla"}
               </button>
             </div>

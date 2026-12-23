@@ -13,20 +13,24 @@ import {
   Megaphone,
   Menu,
   MessageCircle,
+  Moon,
   Package,
   PlusCircle,
   Settings,
   Sparkles,
+  Sun,
   Users,
   Wallet,
   X,
 } from "lucide-react";
 import api from "../api/client";
 import Modal from "./Modal";
+import { useTheme } from "../context/ThemeContext";
 
 export default function MobileTabBar({ user, businessData, logout }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportMessage, setSupportMessage] = useState("");
@@ -139,7 +143,7 @@ export default function MobileTabBar({ user, businessData, logout }) {
       {/* Fixed iOS Translucent Bottom Tab Bar (Mobile Only) */}
       <nav
         aria-label="Mobil navigasyon"
-        className="fixed bottom-0 inset-x-0 z-40 border-t border-black/[0.08] ios-glass pb-safe md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 border-t border-black/[0.08] dark:border-white/[0.08] ios-glass pb-safe md:hidden"
       >
         <div className="mx-auto flex h-[60px] max-w-lg items-center justify-around px-1">
           {tabs.map((tab) => {
@@ -199,25 +203,25 @@ export default function MobileTabBar({ user, businessData, logout }) {
             className="fixed inset-0 bg-black/40 backdrop-blur-[6px] animate-ios-fade"
             onClick={() => setMoreOpen(false)}
           />
-          <div className="relative z-10 w-full max-h-[86vh] overflow-y-auto rounded-t-[28px] bg-[#F2F2F7] pb-safe shadow-2xl animate-ios-sheet">
+          <div className="relative z-10 w-full max-h-[86vh] overflow-y-auto rounded-t-[28px] bg-[#F2F2F7] dark:bg-[#14161D] pb-safe shadow-2xl animate-ios-sheet">
             {/* Grabber handle */}
             <div className="flex justify-center pt-2.5 pb-1">
-              <div className="h-1.5 w-10 rounded-full bg-slate-300" />
+              <div className="h-1.5 w-10 rounded-full bg-slate-300 dark:bg-white/20" />
             </div>
 
             {/* Header */}
             <div className="flex items-center justify-between px-5 pt-2 pb-3">
               <div>
-                <h2 className="text-[20px] font-bold tracking-tight text-slate-900">
+                <h2 className="text-[20px] font-bold tracking-tight text-slate-900 dark:text-white">
                   Menü
                 </h2>
-                <p className="text-xs text-slate-500">{user?.email}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
                 aria-label="Menüyü kapat"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.08] text-slate-600 active:scale-95"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.08] dark:bg-white/10 text-slate-600 dark:text-slate-200 active:scale-95"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -225,7 +229,7 @@ export default function MobileTabBar({ user, businessData, logout }) {
 
             {/* iOS Inset Grouped List - Modules */}
             <div className="px-4 pb-3">
-              <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] divide-y divide-black/[0.06]">
+              <div className="overflow-hidden rounded-[18px] bg-white dark:bg-[#1C1F29] shadow-[0_1px_2px_rgba(0,0,0,0.04)] divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                 {businessMoreItems.map((item) => {
                   const Icon = item.icon;
                   const active = isRouteActive(item.to);
@@ -239,20 +243,20 @@ export default function MobileTabBar({ user, businessData, logout }) {
                       type="button"
                       onClick={() => handleMoreItemClick(item)}
                       className={`ios-press flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors ${
-                        active ? "bg-[#007AFF]/[0.06]" : "active:bg-slate-100"
+                        active ? "bg-[#007AFF]/[0.06] dark:bg-indigo-500/15" : "active:bg-slate-100 dark:active:bg-white/[0.06]"
                       }`}
                     >
                       <div className="flex items-center gap-3.5">
                         <div className={`flex h-8 w-8 items-center justify-center rounded-[9px] text-white ${item.color}`}>
                           <Icon className="h-4 w-4" />
                         </div>
-                        <span className={`text-[15px] ${active ? "font-semibold text-[#007AFF]" : "font-medium text-slate-900"}`}>
+                        <span className={`text-[15px] ${active ? "font-semibold text-[#007AFF] dark:text-indigo-400" : "font-medium text-slate-900 dark:text-slate-100"}`}>
                           {item.label}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
                         {isLocked && <Lock className="h-3.5 w-3.5 text-slate-400" />}
-                        <ChevronRight className="h-4 w-4 text-slate-300" />
+                        <ChevronRight className="h-4 w-4 text-slate-300 dark:text-slate-600" />
                       </div>
                     </button>
                   );
@@ -260,26 +264,42 @@ export default function MobileTabBar({ user, businessData, logout }) {
               </div>
             </div>
 
-            {/* iOS Inset Grouped List - Support & Logout */}
+            {/* iOS Inset Grouped List - Theme, Support & Logout */}
             <div className="px-4 pb-5">
-              <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] divide-y divide-black/[0.06]">
+              <div className="overflow-hidden rounded-[18px] bg-white dark:bg-[#1C1F29] shadow-[0_1px_2px_rgba(0,0,0,0.04)] divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="ios-press flex w-full items-center justify-between px-4 py-3.5 text-left active:bg-slate-100 dark:active:bg-white/[0.06]"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-indigo-500 text-white">
+                      {resolvedTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                    </div>
+                    <span className="text-[15px] font-medium text-slate-900 dark:text-slate-100">
+                      {resolvedTheme === "dark" ? "Açık Temaya Geç" : "Koyu Temaya Geç"}
+                    </span>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-slate-300 dark:text-slate-600" />
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
                     setMoreOpen(false);
                     setSupportOpen(true);
                   }}
-                  className="ios-press flex w-full items-center justify-between px-4 py-3.5 text-left active:bg-slate-100"
+                  className="ios-press flex w-full items-center justify-between px-4 py-3.5 text-left active:bg-slate-100 dark:active:bg-white/[0.06]"
                 >
                   <div className="flex items-center gap-3.5">
                     <div className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#007AFF] text-white">
                       <MessageCircle className="h-4 w-4" />
                     </div>
-                    <span className="text-[15px] font-medium text-slate-900">
+                    <span className="text-[15px] font-medium text-slate-900 dark:text-slate-100">
                       Destek &amp; Öneri
                     </span>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-slate-300" />
+                  <ChevronRight className="h-4 w-4 text-slate-300 dark:text-slate-600" />
                 </button>
 
                 <button
@@ -288,7 +308,7 @@ export default function MobileTabBar({ user, businessData, logout }) {
                     setMoreOpen(false);
                     logout();
                   }}
-                  className="ios-press flex w-full items-center justify-between px-4 py-3.5 text-left active:bg-rose-50"
+                  className="ios-press flex w-full items-center justify-between px-4 py-3.5 text-left active:bg-rose-50 dark:active:bg-rose-500/10"
                 >
                   <div className="flex items-center gap-3.5">
                     <div className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-[#FF3B30] text-white">

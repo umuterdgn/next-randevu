@@ -168,15 +168,15 @@
   }
 
   .btn-dark {
-    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-slate-900 px-4 py-3 text-[15px] font-semibold text-white transition duration-200 hover:bg-slate-800 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500 md:rounded-xl md:text-sm md:font-medium;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-indigo-600 px-4 py-3 text-[15px] font-semibold text-white transition duration-200 hover:bg-indigo-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-500 md:rounded-xl md:text-sm md:font-medium;
   }
 
   .btn-soft {
-    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-black/[0.05] px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-black/[0.08] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:bg-white/[0.14] md:rounded-xl md:bg-slate-100 md:text-sm md:text-slate-700 md:hover:bg-slate-200;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] bg-black/[0.05] px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-black/[0.08] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:bg-white/[0.14] md:rounded-xl md:bg-slate-100 md:text-sm md:text-slate-700 md:hover:bg-slate-200 md:dark:bg-white/[0.08] md:dark:text-slate-100 md:dark:hover:bg-white/[0.14];
   }
 
   .btn-secondary {
-    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] border border-black/[0.08] bg-white px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-slate-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.12] dark:bg-[#1C1E26] dark:text-slate-100 dark:hover:bg-[#252833] md:rounded-xl md:border-slate-200 md:text-sm md:text-slate-700;
+    @apply inline-flex min-h-11 items-center justify-center rounded-[14px] border border-black/[0.08] bg-white px-4 py-3 text-[15px] font-medium text-slate-800 transition duration-200 hover:bg-slate-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.12] dark:bg-[#1C1E26] dark:text-slate-100 dark:hover:bg-[#252833] md:rounded-xl md:border-slate-200 md:text-sm md:text-slate-700 md:dark:border-white/[0.12] md:dark:text-slate-100;
   }
 
   .btn-success {
@@ -186,6 +186,83 @@
   .badge {
     @apply rounded-full px-2.5 py-1 text-xs font-semibold tracking-tight;
   }
+}
+
+/* Unified Dark Mode Surface Adaptation for Business & Owner Panel Pages */
+.dark .app-panel-scope .bg-white {
+  background-color: #16181f !important;
+}
+.dark .app-panel-scope .bg-slate-50,
+.dark .app-panel-scope .bg-gray-50 {
+  background-color: #1c1f29 !important;
+}
+.dark .app-panel-scope .bg-slate-100,
+.dark .app-panel-scope .bg-gray-100 {
+  background-color: #222634 !important;
+}
+.dark .app-panel-scope .bg-slate-200 {
+  background-color: #2a2f40 !important;
+}
+.dark .app-panel-scope .hover\:bg-slate-50:hover,
+.dark .app-panel-scope .hover\:bg-slate-100:hover,
+.dark .app-panel-scope .hover\:bg-gray-50:hover {
+  background-color: #252a3a !important;
+}
+.dark .app-panel-scope .bg-blue-50,
+.dark .app-panel-scope .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.14) !important;
+}
+.dark .app-panel-scope .bg-emerald-50,
+.dark .app-panel-scope .bg-green-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+.dark .app-panel-scope .bg-amber-50,
+.dark .app-panel-scope .bg-yellow-50 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+.dark .app-panel-scope .bg-rose-50,
+.dark .app-panel-scope .bg-red-50 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+.dark .app-panel-scope .bg-purple-50,
+.dark .app-panel-scope .bg-violet-50 {
+  background-color: rgba(139, 92, 246, 0.14) !important;
+}
+.dark .app-panel-scope .text-slate-900,
+.dark .app-panel-scope .text-slate-800,
+.dark .app-panel-scope .text-gray-900,
+.dark .app-panel-scope .text-gray-800 {
+  color: #f1f5f9 !important;
+}
+.dark .app-panel-scope .text-slate-700,
+.dark .app-panel-scope .text-gray-700 {
+  color: #e2e8f0 !important;
+}
+.dark .app-panel-scope .text-slate-600,
+.dark .app-panel-scope .text-gray-600 {
+  color: #cbd5e1 !important;
+}
+.dark .app-panel-scope .text-slate-500,
+.dark .app-panel-scope .text-gray-500 {
+  color: #94a3b8 !important;
+}
+.dark .app-panel-scope .border-slate-100,
+.dark .app-panel-scope .border-slate-200,
+.dark .app-panel-scope .border-slate-300,
+.dark .app-panel-scope .border-gray-200,
+.dark .app-panel-scope .border-gray-100 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.dark .app-panel-scope .divide-slate-100 > :not(:last-child),
+.dark .app-panel-scope .divide-slate-200 > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+.dark .app-panel-scope input,
+.dark .app-panel-scope select,
+.dark .app-panel-scope textarea {
+  background-color: #1e2028;
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 /* Hide scrollbars cleanly on horizontal iOS pills */
