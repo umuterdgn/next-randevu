@@ -265,6 +265,203 @@
   border-color: rgba(255, 255, 255, 0.12);
 }
 
+/* Pastel gradient cards in Dark Mode (Services, Campaigns, Settings, Loyalty) */
+.dark .app-panel-scope [class*="from-emerald-50"],
+.dark .app-panel-scope [class*="from-green-50"],
+.dark .app-panel-scope [class*="from-teal-50"] {
+  background-image: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(20, 184, 166, 0.08)) !important;
+  border-color: rgba(16, 185, 129, 0.28) !important;
+}
+.dark .app-panel-scope [class*="from-amber-50"],
+.dark .app-panel-scope [class*="from-yellow-50"],
+.dark .app-panel-scope [class*="from-orange-50"] {
+  background-image: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(249, 115, 22, 0.08)) !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
+}
+.dark .app-panel-scope [class*="from-blue-50"],
+.dark .app-panel-scope [class*="from-indigo-50"],
+.dark .app-panel-scope [class*="from-sky-50"] {
+  background-image: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(59, 130, 246, 0.08)) !important;
+  border-color: rgba(99, 102, 241, 0.28) !important;
+}
+.dark .app-panel-scope [class*="from-violet-50"],
+.dark .app-panel-scope [class*="from-purple-50"],
+.dark .app-panel-scope [class*="from-fuchsia-50"],
+.dark .app-panel-scope [class*="from-pink-50"] {
+  background-image: linear-gradient(135deg, rgba(139, 92, 246, 0.16), rgba(192, 38, 211, 0.08)) !important;
+  border-color: rgba(168, 85, 247, 0.28) !important;
+}
+.dark .app-panel-scope [class*="from-rose-50"],
+.dark .app-panel-scope [class*="from-red-50"] {
+  background-image: linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(239, 68, 68, 0.08)) !important;
+  border-color: rgba(244, 63, 94, 0.28) !important;
+}
+.dark .app-panel-scope [class*="from-slate-50"],
+.dark .app-panel-scope [class*="from-gray-50"] {
+  background-image: linear-gradient(135deg, #1c1f29, #16181f) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Readable dark-mode shades for deep colored text used on pastel cards */
+.dark .app-panel-scope .text-amber-900,
+.dark .app-panel-scope .text-amber-800,
+.dark .app-panel-scope .text-amber-700 {
+  color: #fcd34d !important;
+}
+.dark .app-panel-scope .text-emerald-900,
+.dark .app-panel-scope .text-emerald-800,
+.dark .app-panel-scope .text-emerald-700,
+.dark .app-panel-scope .text-green-900,
+.dark .app-panel-scope .text-green-800,
+.dark .app-panel-scope .text-green-700 {
+  color: #6ee7b7 !important;
+}
+.dark .app-panel-scope .text-blue-900,
+.dark .app-panel-scope .text-blue-800,
+.dark .app-panel-scope .text-blue-700,
+.dark .app-panel-scope .text-indigo-900,
+.dark .app-panel-scope .text-indigo-800,
+.dark .app-panel-scope .text-indigo-700 {
+  color: #a5b4fc !important;
+}
+.dark .app-panel-scope .text-violet-900,
+.dark .app-panel-scope .text-violet-800,
+.dark .app-panel-scope .text-violet-700,
+.dark .app-panel-scope .text-purple-900,
+.dark .app-panel-scope .text-purple-800,
+.dark .app-panel-scope .text-purple-700,
+.dark .app-panel-scope .text-fuchsia-900,
+.dark .app-panel-scope .text-fuchsia-800,
+.dark .app-panel-scope .text-fuchsia-700 {
+  color: #d8b4fe !important;
+}
+.dark .app-panel-scope .text-rose-900,
+.dark .app-panel-scope .text-rose-800,
+.dark .app-panel-scope .text-rose-700,
+.dark .app-panel-scope .text-red-800,
+.dark .app-panel-scope .text-red-700 {
+  color: #fda4af !important;
+}
+.dark .app-panel-scope .border-amber-100,
+.dark .app-panel-scope .border-amber-200,
+.dark .app-panel-scope .border-emerald-100,
+.dark .app-panel-scope .border-emerald-200,
+.dark .app-panel-scope .border-green-200,
+.dark .app-panel-scope .border-blue-200,
+.dark .app-panel-scope .border-indigo-200,
+.dark .app-panel-scope .border-violet-200,
+.dark .app-panel-scope .border-purple-200,
+.dark .app-panel-scope .border-fuchsia-200 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* react-calendar Light & Dark Theme Styling */
+.react-calendar {
+  width: 100% !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 16px !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  font-family: inherit !important;
+  padding: 12px !important;
+}
+.react-calendar__navigation button {
+  color: #0f172a !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  min-width: 36px !important;
+}
+.react-calendar__navigation button:enabled:hover,
+.react-calendar__navigation button:enabled:focus {
+  background-color: #f1f5f9 !important;
+}
+.react-calendar__month-view__weekdays {
+  color: #64748b !important;
+  font-weight: 600 !important;
+  font-size: 0.75rem !important;
+  text-decoration: none !important;
+}
+.react-calendar__month-view__weekdays abbr {
+  text-decoration: none !important;
+}
+.react-calendar__tile {
+  color: #1e293b !important;
+  border-radius: 10px !important;
+  padding: 10px 6px !important;
+  font-weight: 500 !important;
+}
+.react-calendar__tile:enabled:hover,
+.react-calendar__tile:enabled:focus {
+  background-color: #eef2ff !important;
+  color: #4338ca !important;
+}
+.react-calendar__tile--now {
+  background-color: #e0e7ff !important;
+  color: #3730a3 !important;
+  font-weight: 700 !important;
+}
+.react-calendar__tile--active,
+.react-calendar__tile--active:enabled:hover,
+.react-calendar__tile--active:enabled:focus {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+.react-calendar__month-view__days__day--neighboringMonth {
+  color: #94a3b8 !important;
+}
+
+/* Dark mode overrides for react-calendar */
+.dark .react-calendar {
+  background-color: #16181f !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f1f5f9 !important;
+}
+.dark .react-calendar__navigation button {
+  color: #f1f5f9 !important;
+  background-color: transparent !important;
+}
+.dark .react-calendar__navigation button:enabled:hover,
+.dark .react-calendar__navigation button:enabled:focus {
+  background-color: #252a3a !important;
+}
+.dark .react-calendar__navigation button:disabled {
+  background-color: transparent !important;
+  color: #475569 !important;
+}
+.dark .react-calendar__month-view__weekdays {
+  color: #94a3b8 !important;
+}
+.dark .react-calendar__tile {
+  color: #e2e8f0 !important;
+  background-color: transparent !important;
+}
+.dark .react-calendar__tile:enabled:hover,
+.dark .react-calendar__tile:enabled:focus {
+  background-color: #252a3a !important;
+  color: #ffffff !important;
+}
+.dark .react-calendar__month-view__days__day--weekend {
+  color: #fda4af !important;
+}
+.dark .react-calendar__month-view__days__day--neighboringMonth {
+  color: #475569 !important;
+}
+.dark .react-calendar__tile:disabled {
+  background-color: transparent !important;
+  color: #334155 !important;
+}
+.dark .react-calendar__tile--now {
+  background-color: rgba(99, 102, 241, 0.25) !important;
+  color: #c7d2fe !important;
+}
+.dark .react-calendar__tile--active,
+.dark .react-calendar__tile--active:enabled:hover,
+.dark .react-calendar__tile--active:enabled:focus {
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
 /* Hide scrollbars cleanly on horizontal iOS pills */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

@@ -3043,7 +3043,7 @@ export default function BusinessPage() {
                 <div className="p-2 bg-gradient-to-br from-fuchsia-600 to-purple-600 rounded-lg">
                   <Sparkles className="w-6 h-6 text-white" />
                 </div>
-                <h3 className="text-2xl font-bold bg-gradient-to-r from-fuchsia-700 to-purple-700 bg-clip-text text-transparent">
+                <h3 className="text-2xl font-bold bg-gradient-to-r from-fuchsia-700 to-purple-700 dark:from-fuchsia-400 dark:to-purple-300 bg-clip-text text-transparent">
                   AI Gelir Arttırma Merkezi
                 </h3>
               </div>
@@ -3308,7 +3308,7 @@ export default function BusinessPage() {
                 <div className="p-2 bg-gradient-to-br from-violet-600 to-indigo-600 rounded-lg">
                   <Sparkles className="w-6 h-6 text-white" />
                 </div>
-                <h3 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-indigo-700 bg-clip-text text-transparent">
+                <h3 className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-indigo-700 dark:from-violet-400 dark:to-indigo-300 bg-clip-text text-transparent">
                   🎨 AI Görsel Stüdyosu
                 </h3>
               </div>

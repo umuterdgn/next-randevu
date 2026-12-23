@@ -5,7 +5,7 @@ import { Appointment } from "../models/Appointment.js";
 import { Business } from "../models/Business.js";
 import { Customer } from "../models/Customer.js";
 import { RewardCode } from "../models/RewardCode.js";
-import { getAvailableSlots } from "../services/availability.service.js";
+import { getSlotsWithStatus } from "../services/availability.service.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { requireTenant } from "../middleware/tenant.js";
@@ -96,7 +96,7 @@ router.get(
         .json({ success: false, message: "serviceDuration geçerli olmalı" });
     }
 
-    const availableSlots = await getAvailableSlots(
+    const { availableSlots, slots } = await getSlotsWithStatus(
       business._id,
       date,
       duration,
@@ -104,7 +104,7 @@ router.get(
 
     res.json({
       success: true,
-      data: { slug, date, serviceDuration: duration, availableSlots },
+      data: { slug, date, serviceDuration: duration, availableSlots, slots },
     });
   }),
 );
@@ -159,7 +159,7 @@ router.post(
       business_id: business.business_id, // DÜZELTME
       starts_at: { $lt: endDate },
       ends_at: { $gt: startDate },
-      status: { $nin: ["cancelled", "rejected"] },
+      status: { $nin: ["cancelled", "rejected", "no_show"] },
     });
 
     if (activeAppointmentsCount >= maxAllowed) {
