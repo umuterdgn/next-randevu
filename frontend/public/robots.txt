@@ -7,4 +7,35 @@ Disallow: /agent
 Disallow: /apply
 Disallow: /auth/sso
 
+# Explicitly welcome AI Search & GEO Crawlers on public pages
+User-agent: GPTBot
+Allow: /
+Disallow: /owner
+Disallow: /business
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /owner
+Disallow: /business
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /owner
+Disallow: /business
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /owner
+Disallow: /business
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /owner
+Disallow: /business
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /owner
+Disallow: /business
+
 Sitemap: https://www.tamvaktinde.com.tr/sitemap.xml

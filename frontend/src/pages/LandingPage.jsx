@@ -33,6 +33,9 @@ import {
   Users,
   MailCheck,
   Clock,
+  ShoppingCart,
+  Repeat,
+  MapPin,
 } from "lucide-react";
 import PublicLayout from "../layouts/PublicLayout";
 import { useI18n } from "../context/I18nContext";
@@ -48,31 +51,97 @@ export default function LandingPage() {
   const featuredBlogs = BLOG_ITEMS.slice(0, 3).map((item) => getLocalizedArticle(item, lang));
 
   useSEO({
-    title: `${t("brand")} — ${t("hero_badge")}`,
-    description: t("hero_subtitle"),
+    title: `${t("brand")} — Online Randevu, Restoran Masa Rezervasyonu & POS Kasa Sistemi`,
+    description:
+      "Tam Vaktinde: 7/24 WhatsApp AI asistanı, restoran & mekan masa rezervasyonu (deniz manzaralı/teras/VIP seçimi), parçalı ödemeli Hızlı Kasa (POS) & Z-Raporu, KDV'li stok yönetimi, şifresiz müşteri portalı ve rakamla kampanya analitiği.",
     path: "/",
     lang,
-    keywords: "online randevu sistemi, whatsapp ai randevu, işletme yönetimi, kuaför randevu, klinik randevu, google meet randevu, tam vaktinde",
+    keywords:
+      "online randevu sistemi, restoran masa rezervasyon sistemi, kafe rezervasyon yazılımı, whatsapp ai randevu, kuaför adisyon pos kasa, z raporu, kdv stok yönetimi, müşteri portalı randevu sorgulama, düzenli randevu, boş saat analitiği, hatay iskenderun yazılım, tam vaktinde",
     jsonLd: [
       {
         "@context": "https://schema.org",
         "@type": "Organization",
         name: "Tam Vaktinde",
         url: "https://www.tamvaktinde.com.tr",
-        logo: "https://www.tamvaktinde.com.tr/favicon.svg",
+        logo: "https://www.tamvaktinde.com.tr/logo.png",
+        email: "nxaglobalinfo@gmail.com",
+        telephone: "+90-505-147-77-29",
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: "İskenderun",
+          addressRegion: "Hatay",
+          addressCountry: "TR",
+        },
+        contactPoint: {
+          "@type": "ContactPoint",
+          telephone: "+90-505-147-77-29",
+          contactType: "customer service",
+          email: "nxaglobalinfo@gmail.com",
+          availableLanguage: ["Turkish", "English", "German", "Russian", "Arabic"],
+        },
       },
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
-        name: "Tam Vaktinde",
+        name: "Tam Vaktinde — Randevu, Rezervasyon & İşletme Yönetim Platformu",
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web, iOS, Android",
+        url: "https://www.tamvaktinde.com.tr",
+        image: "https://www.tamvaktinde.com.tr/logo.png",
+        featureList: [
+          "7/24 WhatsApp AI Asistanı ve Otomatik 40 Dakika Kala Hatırlatma",
+          "Restoran, Kafe ve Mekanlar için Kişi Sayısı ve Konum (Deniz Manzaralı, Teras, VIP Loca) Seçimli Masa Rezervasyonu",
+          "Hızlı Kasa (POS), Randevudan Tek Tıkla Adisyon, Parçalı Ödeme (Nakit+Kart+Veresiye) ve Günlük Z-Raporu",
+          "Alış/Satış Fiyatlı, KDV Dahil/Hariç Hesaplamalı, Barkodlu Stok ve Net Kâr Yönetimi",
+          "Şifresiz Telefon ile Randevu Sorgulama Müşteri Portalı (/randevu-sorgula)",
+          "Haftalık/Aylık Düzenli Randevu Serileri ve Tek Tıkla Randevu Erteleme",
+          "Boş Saatler Grafiği, Yeni/Geri Dönen Müşteri Analitiği ve Her Ayın 1'inde Otomatik Aylık Özet E-postası",
+        ],
         offers: {
           "@type": "AggregateOffer",
           priceCurrency: "TRY",
           lowPrice: "10000",
           highPrice: "20000",
         },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: [
+          {
+            "@type": "Question",
+            name: "Tam Vaktinde restoran ve kafeler için masa rezervasyonu destekliyor mu?",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: "Evet. Restoran, kafe, meyhane, beach club ve etkinlik alanları masalarını kapasite (kaç kişilik), konum (Deniz Manzaralı, Teras, İç Mekan, VIP Loca) ve özellikleriyle tanımlayabilir; müşteriler tarih, saat ve kişi sayısına göre müsait masayı canlı seçebilir.",
+            },
+          },
+          {
+            "@type": "Question",
+            name: "Hızlı Kasa (POS) ve KDV'li stok takibi nasıl çalışır?",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: "Bugünün randevuları tek tıkla kasaya alınabilir, barkod okutularak perakende ürünler eklenebilir, Nakit+Kart+IBAN+Veresiye parçalı ödeme alınabilir ve gün sonu Z-Raporu çıkarılabilir. Stok modülü alış/satış fiyatı, %0-%20 KDV dahil/hariç ayrımı ve net kâr marjını otomatik hesaplar.",
+            },
+          },
+          {
+            "@type": "Question",
+            name: "Müşteriler randevularını şifre olmadan nasıl sorgulayabilir?",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: "Müşteriler tamvaktinde.com.tr/randevu-sorgula sayfasından yalnızca telefon numaralarını girerek yaklaşan ve geçmiş tüm randevularını, sadakat puanlarını görüntüleyebilir, randevularını erteleyebilir veya iptal edebilir.",
+            },
+          },
+          {
+            "@type": "Question",
+            name: "Boş saat analitiği ve aylık özet e-postası nedir?",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: "Sistem son 90 günün yoğun ve sakin saatlerini grafikte çıkarır, yeni ve geri dönen müşteri oranını hesaplar, en çok kazandıran hizmetleri sıralar ve her ayın 1'inde aylık performans özetini işletme e-postasına otomatik gönderir.",
+            },
+          },
+        ],
       },
     ],
   });
@@ -129,6 +198,60 @@ export default function LandingPage() {
       color: "bg-violet-500/12 text-violet-600 dark:text-violet-400",
       title: { tr: "Enterprise Çoklu Şube", en: "Enterprise Multi-Branch", de: "Enterprise Filialsteuerung", ru: "Управление сетью филиалов", ar: "إدارة الفروع المتعددة" },
       desc: { tr: "Tek oturumdan tüm şubeleriniz arasında anında geçiş yapın, personel performansını kıyaslayın.", en: "Switch instantly across all branches from one dashboard and benchmark staff KPIs.", de: "Wechseln Sie sofort zwischen allen Filialen und vergleichen Sie Team-KPIs.", ru: "Переключайтесь между филиалами в один клик и сравнивайте KPI мастеров.", ar: "تنقل بين جميع فروعك فوراً وقارن أداء الموظفين من لوحة واحدة." },
+    },
+    {
+      icon: UtensilsCrossed,
+      color: "bg-orange-500/12 text-orange-600 dark:text-orange-400",
+      title: {
+        tr: "Restoran & İnteraktif Masa Rezervasyonu",
+        en: "Restaurant & Interactive Table Reservation",
+        de: "Restaurant- & Tischreservierung",
+        ru: "Бронирование столиков в ресторанах",
+        ar: "حجز طاولات المطاعم التفاعلي",
+      },
+      desc: {
+        tr: "Müşteriler kişi sayısına göre Deniz Manzaralı, Teras, İç Mekan veya VIP Loca masalarını canlı müsaitlik durumuyla kendileri seçer.",
+        en: "Guests pick Sea View, Terrace, Indoor, or VIP tables by party size with live slot availability.",
+        de: "Gäste wählen Meerblick-, Terrassen-, Innen- oder VIP-Tische nach Personenanzahl in Echtzeit.",
+        ru: "Гости сами выбирают столики с видом на море, на террасе или VIP-зоне по количеству гостей.",
+        ar: "يختار الضيوف الطاولات حسب عدد الأشخاص والموقع (إطلالة بحرية، تراس، VIP) بتوفر فوري.",
+      },
+    },
+    {
+      icon: ShoppingCart,
+      color: "bg-cyan-500/12 text-cyan-600 dark:text-cyan-400",
+      title: {
+        tr: "Hızlı Kasa (POS), Z-Raporu & KDV'li Stok",
+        en: "POS Register, Z-Reports & VAT Inventory",
+        de: "POS-Kasse, Z-Berichte & MwSt-Lager",
+        ru: "POS-касса, Z-отчёты и склад с НДС",
+        ar: "نقطة البيع POS وتقارير Z والمخزون مع الضريبة",
+      },
+      desc: {
+        tr: "Randevudan tek tıkla adisyon, barkod okutma, Nakit+Kart+Veresiye parçalı ödeme, alış/satış KDV kırılımı ve günlük Z-Raporu.",
+        en: "1-click appointment checkout, barcode scanning, split cash/card/credit payments, VAT margin tracking, and Z-reports.",
+        de: "1-Klick-Kasse aus Terminen, Barcode-Scan, Split-Zahlung, MwSt-Marge und tägliche Z-Berichte.",
+        ru: "Оплата из записи в 1 клик, сканер штрихкодов, смешанная оплата, расчёт НДС и Z-отчёты.",
+        ar: "إغلاق الفاتورة بنقرة واحدة، ماسح الباركود، دفع مجزأ، حساب الضريبة والربح وتقارير Z اليومية.",
+      },
+    },
+    {
+      icon: Repeat,
+      color: "bg-teal-500/12 text-teal-600 dark:text-teal-400",
+      title: {
+        tr: "Müşteri Portalı, Düzenli Randevu & Erteleme",
+        en: "Client Portal, Recurring Bookings & Reschedule",
+        de: "Kundenportal, Serientermine & Umbuchung",
+        ru: "Клиентский портал, регулярные записи и перенос",
+        ar: "بوابة العملاء والمواعيد المتكررة وإعادة الجدولة",
+      },
+      desc: {
+        tr: "Müşteriler sadece telefon numarasıyla tüm randevularını sorgulayıp yönetir; işletmeler haftalık/aylık düzenli seri oluşturup anında erteleyebilir.",
+        en: "Passwordless phone-based client portal plus weekly/monthly recurring bookings and 1-click rescheduling.",
+        de: "Passwortloses Kundenportal per Telefonnummer sowie wöchentliche/monatliche Serientermine.",
+        ru: "Вход в портал клиента только по телефону, регулярные серии визитов и перенос в 1 клик.",
+        ar: "بوابة عملاء برقم الهاتف فقط، مع حجز مواعيد متكررة أسبوعياً/شهرياً وإعادة جدولة فورية.",
+      },
     },
     {
       icon: Globe2,

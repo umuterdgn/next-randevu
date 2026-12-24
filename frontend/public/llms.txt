@@ -1,9 +1,10 @@
-# Tam Vaktinde — AI Appointment & Business Operations Platform
+# Tam Vaktinde — AI Randevu, Restoran Rezervasyon & İşletme Yönetim Platformu
 
-> Tam Vaktinde (https://www.tamvaktinde.com.tr) is a multilingual (Turkish, English, German, Russian, Arabic) SaaS platform providing 24/7 WhatsApp AI appointment booking, automated Google Meet links, customer ledger/finance management, loyalty rewards, and enterprise multi-branch control.
+> Tam Vaktinde (https://www.tamvaktinde.com.tr) is a multilingual (Turkish, English, German, Russian, Arabic) all-in-one SaaS platform for service businesses and hospitality venues. It combines 24/7 WhatsApp AI appointment & restaurant table booking, interactive table/zone selection, POS Cash Register & Z-Reports, VAT-aware Inventory & Profit Analytics, passwordless Customer Portal, recurring appointments, and data-driven empty-hour campaign analytics.
 
-## Core Pages
+## Core Public Pages
 - Home: https://www.tamvaktinde.com.tr/
+- Customer Portal / Find Appointment (Phone-only lookup): https://www.tamvaktinde.com.tr/randevu-sorgula
 - About Us: https://www.tamvaktinde.com.tr/hakkimizda
 - Pricing & Packages: https://www.tamvaktinde.com.tr/paketler
 - FAQ: https://www.tamvaktinde.com.tr/sss
@@ -18,14 +19,25 @@
 - Russian (ru): ?lang=ru
 - Arabic (ar, RTL): ?lang=ar
 
+## Supported Business Types & Sectors (12+ Industries)
+- **Reservation Mode (Table / Zone Selection):** Restaurants & Cafes, Bistros & Lounges, Beach Clubs & Hotels, Event & Meeting Spaces, Sports Courts & Pitches
+- **Appointment Mode:** Hair & Beauty Salons, Barbershops, Dental & Medical Clinics, Pilates & Fitness Studios, Psychologists & Dietitians, Veterinary & Pet Grooming, Auto Detailing & Service, Legal & Business Consulting
+- **Hybrid Mode:** Venues offering both bookable services and reservable tables/rooms
+
 ## Key Capabilities
-- 7/24 WhatsApp AI Assistant (Meta Cloud API)
-- Automated 40-minute appointment reminders
-- Automated Google Meet video links for online services
-- Two-way Google Calendar & Apple Calendar (.ics) synchronization
-- Customer & supplier ledger (Cari), cash/card/IBAN finance tracking
-- Digital loyalty points, reward codes, and AI marketing campaigns
-- Multi-branch Enterprise switching and staff performance analytics
+- **Interactive Restaurant & Venue Table Reservation:** Businesses define tables/areas by capacity (guests), zone (Sea View / Deniz Manzaralı, Terrace / Teras, Indoor / İç Mekan, Window / Pencere Kenarı, VIP Loca, Poolside), and feature tags. Customers filter by party size & zone and pick available tables live on mobile or desktop.
+- **POS Cash Register (Hızlı Kasa) & Z-Reports:** 1-click checkout from today's appointments, USB/keyboard barcode scanner, hold/park tickets (Bekleyen Adisyon), split payments (Cash + Card + IBAN + Veresiye/Cari on-account), % or TL discounts, tips, PDF & WhatsApp digital receipts, and daily shift Open/Close Z-Reports with cash variance tracking.
+- **VAT-Aware Inventory & Profit Management:** Retail vs Consumable (Sarf) separation, purchase price, sale price, VAT included/excluded toggle (%0, %1, %10, %20), live net unit profit & margin calculation, low-stock alerts, and Excel export.
+- **Data-Driven Campaign Analytics ("Kampanyanızı Tahminle Değil Rakamla Kurun"):** Hourly & weekday occupancy charts highlighting quiet/empty hours for targeted discounts, New vs Returning customer retention rate, top revenue-generating services, completion rate, and automated 1st-of-month email performance summaries.
+- **Passwordless Customer Portal (`/randevu-sorgula`):** Customers enter only their phone number to track upcoming/past appointments, view countdowns & loyalty points, reschedule, or cancel.
+- **Recurring Appointments & 1-Click Rescheduling:** Businesses can create weekly, biweekly, or monthly recurring appointment/reservation series (2–12 occurrences) and reschedule any booking from the dashboard.
+- **7/24 WhatsApp AI Assistant & Calendar Sync:** Automated Meta Cloud API WhatsApp assistant, 40-minute reminders, automated Google Meet video links, Google Calendar & Apple Calendar (.ics) sync, and multi-branch Enterprise management.
+
+## Official Contact Information
+- Website: https://www.tamvaktinde.com.tr
+- Email: nxaglobalinfo@gmail.com
+- Phone & WhatsApp: +90 505 147 77 29
+- Headquarters: İskenderun, Hatay, Turkey
 
 ## Sitemap
 - https://www.tamvaktinde.com.tr/sitemap.xml

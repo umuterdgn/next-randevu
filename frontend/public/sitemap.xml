@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://www.tamvaktinde.com.tr/</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="tr" href="https://www.tamvaktinde.com.tr/?lang=tr" />
@@ -11,6 +11,18 @@
     <xhtml:link rel="alternate" hreflang="ru" href="https://www.tamvaktinde.com.tr/?lang=ru" />
     <xhtml:link rel="alternate" hreflang="ar" href="https://www.tamvaktinde.com.tr/?lang=ar" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tamvaktinde.com.tr/" />
+  </url>
+  <url>
+    <loc>https://www.tamvaktinde.com.tr/randevu-sorgula</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://www.tamvaktinde.com.tr/randevu-sorgula?lang=tr" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tamvaktinde.com.tr/randevu-sorgula?lang=en" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.tamvaktinde.com.tr/randevu-sorgula?lang=de" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://www.tamvaktinde.com.tr/randevu-sorgula?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="ar" href="https://www.tamvaktinde.com.tr/randevu-sorgula?lang=ar" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tamvaktinde.com.tr/randevu-sorgula" />
   </url>
   <url>
     <loc>https://www.tamvaktinde.com.tr/hakkimizda</loc>
