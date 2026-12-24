@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import mongoose from 'mongoose';
 import { Appointment } from '../models/Appointment.js';
 import { Business } from '../models/Business.js';
+import { sendMonthlySummaryEmail } from './analytics.service.js';
 import axios from 'axios';
 
 /**
@@ -71,6 +72,28 @@ export const startCronJobs = () => {
       }
     } catch (error) {
       console.error('❌ Cron job hatası:', error);
+    }
+  });
+
+  // Monthly Performance Summary Email: 1st of every month at 09:00
+  cron.schedule('0 9 1 * *', async () => {
+    try {
+      console.log('📧 Aylık özet e-posta görevi başladı...');
+      const businesses = await Business.find({
+        is_active: true,
+        plan: { $in: ['online', 'full', 'enterprise'] },
+      }).lean();
+
+      for (const biz of businesses) {
+        try {
+          await sendMonthlySummaryEmail(biz);
+          console.log(`✅ Aylık özet gönderildi: ${biz.email}`);
+        } catch (err) {
+          console.error(`❌ Aylık özet gönderilemedi (${biz.email}):`, err.message);
+        }
+      }
+    } catch (error) {
+      console.error('❌ Aylık özet cron hatası:', error);
     }
   });
 

@@ -50,6 +50,8 @@ import api from "../api/client";
 import Card from "../components/Card";
 import FinanceComponent from "../components/FinanceComponent";
 import CariComponent from "../components/CariComponent";
+import TablesManager from "../components/TablesManager";
+import AnalyticsInsightsPanel from "../components/AnalyticsInsightsPanel";
 import Modal, { ConfirmModal } from "../components/Modal";
 import InventoryPage from "./InventoryPage";
 
@@ -73,21 +75,23 @@ export default function BusinessPage() {
       ? "customers"
       : location.pathname.includes("appointments")
         ? "appointments"
-        : location.pathname.includes("campaigns")
-          ? "campaigns"
-          : location.pathname.includes("finance")
-            ? "finance"
-            : location.pathname.includes("cari")
-              ? "cari"
-              : location.pathname.includes("inventory")
-                ? "inventory"
-                : location.pathname.includes("staff")
-                  ? "staff"
-                  : location.pathname.includes("branches")
-                    ? "branches"
-                    : location.pathname.includes("settings")
-                      ? "settings"
-                      : "dashboard";
+        : location.pathname.includes("tables")
+          ? "tables"
+          : location.pathname.includes("campaigns")
+            ? "campaigns"
+            : location.pathname.includes("finance")
+              ? "finance"
+              : location.pathname.includes("cari")
+                ? "cari"
+                : location.pathname.includes("inventory")
+                  ? "inventory"
+                  : location.pathname.includes("staff")
+                    ? "staff"
+                    : location.pathname.includes("branches")
+                      ? "branches"
+                      : location.pathname.includes("settings")
+                        ? "settings"
+                        : "dashboard";
 
   const handleTabChange = (tab) => {
     if (tab === "dashboard") navigate("/business");
@@ -98,6 +102,73 @@ export default function BusinessPage() {
   const [dash, setDash] = useState(null);
   const [services, setServices] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [showRecurringModal, setShowRecurringModal] = useState(false);
+  const [recurringSubmitting, setRecurringSubmitting] = useState(false);
+  const [recurringForm, setRecurringForm] = useState({
+    customer_id: "",
+    service_id: "",
+    staff_id: "",
+    date: "",
+    time: "10:00",
+    frequency: "weekly",
+    occurrences: 4,
+    guest_count: 1,
+    note: "",
+  });
+  const [rescheduleTarget, setRescheduleTarget] = useState(null);
+  const [rescheduleForm, setRescheduleForm] = useState({ date: "", time: "" });
+  const [rescheduleSubmitting, setRescheduleSubmitting] = useState(false);
+
+  const handleCreateRecurring = async (e) => {
+    e.preventDefault();
+    if (!recurringForm.date || !recurringForm.time) {
+      toast.error("Lütfen başlangıç tarihi ve saati seçin.");
+      return;
+    }
+    try {
+      setRecurringSubmitting(true);
+      const starts_at = new Date(`${recurringForm.date}T${recurringForm.time}:00+03:00`).toISOString();
+      const { data } = await api.post("/business/appointments/recurring", {
+        customer_id: recurringForm.customer_id || undefined,
+        service_id: recurringForm.service_id || undefined,
+        staff_id: recurringForm.staff_id || null,
+        starts_at,
+        frequency: recurringForm.frequency,
+        occurrences: Number(recurringForm.occurrences) || 4,
+        guest_count: Number(recurringForm.guest_count) || 1,
+        note: recurringForm.note,
+      });
+      toast.success(data?.message || "Düzenli randevular oluşturuldu!");
+      setShowRecurringModal(false);
+      loadAppointments();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Düzenli randevu oluşturulamadı.");
+    } finally {
+      setRecurringSubmitting(false);
+    }
+  };
+
+  const handleBusinessReschedule = async (e) => {
+    e.preventDefault();
+    if (!rescheduleTarget || !rescheduleForm.date || !rescheduleForm.time) {
+      toast.error("Yeni tarih ve saat seçin.");
+      return;
+    }
+    try {
+      setRescheduleSubmitting(true);
+      const starts_at = new Date(`${rescheduleForm.date}T${rescheduleForm.time}:00+03:00`).toISOString();
+      await api.patch(`/business/appointments/${rescheduleTarget._id}/reschedule`, {
+        starts_at,
+      });
+      toast.success("Randevu/rezervasyon başarıyla ertelendi!");
+      setRescheduleTarget(null);
+      loadAppointments();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Erteleme başarısız oldu.");
+    } finally {
+      setRescheduleSubmitting(false);
+    }
+  };
   const [appointments, setAppointments] = useState([]);
   const [campaigns, setCampaigns] = useState({
     whatsapp: "",
@@ -1903,19 +1974,29 @@ export default function BusinessPage() {
 
             <div className="lg:col-span-2">
               <div className="card">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="font-semibold text-slate-700">
-                    {selectedDate
-                      ? `${selectedDate.toLocaleDateString("tr-TR", {
-                          day: "2-digit",
-                          month: "long",
-                          year: "numeric",
-                        })} Randevuları`
-                      : "Tüm Randevular"}
-                  </h3>
-                  <span className="text-sm text-slate-500">
-                    {appointments.length} randevu
-                  </span>
+                <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+                  <div>
+                    <h3 className="font-semibold text-slate-700">
+                      {selectedDate
+                        ? `${selectedDate.toLocaleDateString("tr-TR", {
+                            day: "2-digit",
+                            month: "long",
+                            year: "numeric",
+                          })} Randevuları`
+                        : "Tüm Randevular & Rezervasyonlar"}
+                    </h3>
+                    <span className="text-xs text-slate-500">
+                      {appointments.length} kayıt
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRecurringModal(true)}
+                    className="btn-primary text-xs py-2 px-3.5 min-h-9 gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Düzenli Randevu Oluştur</span>
+                  </button>
                 </div>
 
                 <div className="space-y-3 overflow-y-auto max-h-[700px] pr-2 custom-scrollbar">
@@ -2010,6 +2091,18 @@ export default function BusinessPage() {
                                   </option>
                                 ))}
                               </select>
+                              <button
+                                onClick={() => {
+                                  const dt = new Date(a.starts_at);
+                                  const dStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+                                  const tStr = `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+                                  setRescheduleTarget(a);
+                                  setRescheduleForm({ date: dStr, time: tStr });
+                                }}
+                                className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-lg text-sm font-medium transition-colors"
+                              >
+                                Ertele
+                              </button>
                               <button
                                 onClick={() => {
                                   setSelectedAppointmentForExtra(a);
@@ -2287,6 +2380,7 @@ export default function BusinessPage() {
         </div>
       )}
 
+      {activeTab === "tables" && <TablesManager />}
       {activeTab === "finance" && <FinanceComponent />}
       {activeTab === "cari" && <CariComponent />}
       {activeTab === "inventory" && <InventoryPage />}
@@ -3034,6 +3128,7 @@ export default function BusinessPage() {
 
       {activeTab === "campaigns" && (
         <div className="animate-in fade-in duration-300">
+          <AnalyticsInsightsPanel />
           <div className="card overflow-hidden relative mb-8 bg-gradient-to-br from-fuchsia-50 via-white to-purple-50">
             <div className="absolute top-0 right-0 p-6 opacity-5">
               <Sparkles className="w-32 h-32 text-fuchsia-600" />
@@ -4118,6 +4213,164 @@ export default function BusinessPage() {
           </div>
         </div>
       </Modal>
+      {/* Düzenli Randevu / Rezervasyon Oluştur Modalı */}
+      {showRecurringModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/[0.08] rounded-3xl shadow-2xl max-w-lg w-full p-6 animate-ios-zoom">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08] mb-4">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                Düzenli Randevu / Rezervasyon Oluştur
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRecurringModal(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.08]"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateRecurring} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Müşteri</label>
+                  <select
+                    value={recurringForm.customer_id}
+                    onChange={(e) => setRecurringForm((p) => ({ ...p, customer_id: e.target.value }))}
+                    className="input"
+                  >
+                    <option value="">Müşteri Seçin (Opsiyonel)</option>
+                    {customers.map((c) => (
+                      <option key={c._id} value={c._id}>
+                        {c.name} ({c.phone})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Hizmet</label>
+                  <select
+                    value={recurringForm.service_id}
+                    onChange={(e) => setRecurringForm((p) => ({ ...p, service_id: e.target.value }))}
+                    className="input"
+                  >
+                    <option value="">Hizmet Seçin (Opsiyonel)</option>
+                    {services.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.name} ({s.duration || 30} dk)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">İlk Tarih *</label>
+                  <input
+                    type="date"
+                    required
+                    value={recurringForm.date}
+                    onChange={(e) => setRecurringForm((p) => ({ ...p, date: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Saat *</label>
+                  <input
+                    type="time"
+                    required
+                    value={recurringForm.time}
+                    onChange={(e) => setRecurringForm((p) => ({ ...p, time: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Tekrar Sıklığı</label>
+                  <select
+                    value={recurringForm.frequency}
+                    onChange={(e) => setRecurringForm((p) => ({ ...p, frequency: e.target.value }))}
+                    className="input"
+                  >
+                    <option value="weekly">Her Hafta</option>
+                    <option value="biweekly">2 Haftada Bir</option>
+                    <option value="monthly">Her Ay</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Tekrar Sayısı (2–12)</label>
+                  <input
+                    type="number"
+                    min="2"
+                    max="12"
+                    value={recurringForm.occurrences}
+                    onChange={(e) => setRecurringForm((p) => ({ ...p, occurrences: e.target.value }))}
+                    className="input font-bold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Not</label>
+                <input
+                  type="text"
+                  value={recurringForm.note}
+                  onChange={(e) => setRecurringForm((p) => ({ ...p, note: e.target.value }))}
+                  className="input"
+                  placeholder="Örn: Haftalık düzenli seans / VIP masa"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowRecurringModal(false)} className="btn-soft">
+                  İptal
+                </button>
+                <button type="submit" disabled={recurringSubmitting} className="btn-primary">
+                  {recurringSubmitting ? "Oluşturuluyor..." : "Seriyi Oluştur"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Randevu / Rezervasyon Erteleme Modalı */}
+      {rescheduleTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/[0.08] rounded-3xl shadow-2xl max-w-md w-full p-6 animate-ios-zoom">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
+              Randevu / Rezervasyon Ertele
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Yeni tarih ve saati seçip onaylayın.
+            </p>
+            <form onSubmit={handleBusinessReschedule} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Yeni Tarih *</label>
+                <input
+                  type="date"
+                  required
+                  value={rescheduleForm.date}
+                  onChange={(e) => setRescheduleForm((p) => ({ ...p, date: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Yeni Saat *</label>
+                <input
+                  type="time"
+                  required
+                  value={rescheduleForm.time}
+                  onChange={(e) => setRescheduleForm((p) => ({ ...p, time: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setRescheduleTarget(null)} className="btn-soft">
+                  Vazgeç
+                </button>
+                <button type="submit" disabled={rescheduleSubmitting} className="btn-primary">
+                  {rescheduleSubmitting ? "Güncelleniyor..." : "Ertelemeyi Onayla"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppLayout>
   );
 }

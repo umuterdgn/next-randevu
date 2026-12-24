@@ -17,6 +17,9 @@ import {
   ArrowLeft,
   User,
   Mail,
+  Users,
+  UtensilsCrossed,
+  Waves,
 } from "lucide-react";
 import api from "../api/client";
 import { useTheme } from "../context/ThemeContext";
@@ -50,7 +53,13 @@ const BookingPage = () => {
   const { resolvedTheme, toggleTheme } = useTheme();
 
   const [step, setStep] = useState(1);
+  const [bookingMode, setBookingMode] = useState("appointment"); // "appointment" | "reservation"
   const [selectedService, setSelectedService] = useState(null);
+  const [guestCount, setGuestCount] = useState(2);
+  const [zoneFilter, setZoneFilter] = useState("all");
+  const [availableTables, setAvailableTables] = useState([]);
+  const [tablesLoading, setTablesLoading] = useState(false);
+  const [selectedTable, setSelectedTable] = useState(null);
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [expandedService, setExpandedService] = useState(null);
@@ -98,8 +107,14 @@ const BookingPage = () => {
         const businessResponse = await api.get(`/booking/business/${slug}`);
 
         if (businessResponse.data.business) {
-          setBusiness(businessResponse.data.business);
+          const biz = businessResponse.data.business;
+          setBusiness(biz);
           setServices(businessResponse.data.services || []);
+          if (biz.business_type === "reservation") {
+            setBookingMode("reservation");
+          } else {
+            setBookingMode("appointment");
+          }
         } else {
           setError("İşletme bilgileri yüklenirken bir hata oluştu");
         }
@@ -114,12 +129,17 @@ const BookingPage = () => {
     fetchServices();
   }, [slug]);
 
-  const fetchSlotsForDate = async (dateStr, serviceObj) => {
-    if (!dateStr || !serviceObj || !slug) return;
+  const fetchSlotsForDate = async (dateStr, serviceObj, modeOverride = null) => {
+    const activeMode = modeOverride || bookingMode;
+    if (!dateStr || !slug) return;
+    if (activeMode === "appointment" && !serviceObj) return;
     try {
       setSlotsLoading(true);
       setError("");
-      const duration = serviceObj.duration || serviceObj.duration_minutes || 30;
+      const duration =
+        activeMode === "reservation"
+          ? 90
+          : serviceObj?.duration || serviceObj?.duration_minutes || 30;
       const response = await api.get(
         `/booking/availability?slug=${slug}&date=${dateStr}&serviceDuration=${duration}`
       );
@@ -145,24 +165,50 @@ const BookingPage = () => {
     }
   };
 
+  const fetchTablesForSlot = async (dateStr, timeStr, guests = guestCount) => {
+    if (!slug || !dateStr || !timeStr) return;
+    try {
+      setTablesLoading(true);
+      const res = await api.get(
+        `/booking/tables-availability?slug=${slug}&date=${dateStr}&time=${timeStr}&duration=90&guests=${guests}`
+      );
+      if (res.data.success) {
+        setAvailableTables(res.data.data || []);
+      } else {
+        setAvailableTables([]);
+      }
+    } catch {
+      setAvailableTables([]);
+    } finally {
+      setTablesLoading(false);
+    }
+  };
+
   const handleServiceSelect = (service) => {
     setSelectedService(service);
     setStep(2);
     setCalendarOpen(true);
     if (selectedDate) {
-      fetchSlotsForDate(selectedDate, service);
+      fetchSlotsForDate(selectedDate, service, "appointment");
     }
   };
 
   const handleCalendarDateSelect = (dateStr) => {
     setSelectedDate(dateStr);
     setSelectedTime("");
-    fetchSlotsForDate(dateStr, selectedService);
+    setSelectedTable(null);
+    setAvailableTables([]);
+    fetchSlotsForDate(dateStr, selectedService, bookingMode);
   };
 
   const handleTimeSelect = (time) => {
     setSelectedTime(time);
-    setStep(3);
+    if (bookingMode === "reservation") {
+      setSelectedTable(null);
+      fetchTablesForSlot(selectedDate, time, guestCount);
+    } else {
+      setStep(3);
+    }
   };
 
   const handleInputChange = (e) => {
@@ -176,14 +222,22 @@ const BookingPage = () => {
     setError("");
 
     try {
-      const duration = selectedService.duration || selectedService.duration_minutes || 30;
+      const duration =
+        bookingMode === "reservation"
+          ? 90
+          : selectedService?.duration || selectedService?.duration_minutes || 30;
       const starts_at = new Date(`${selectedDate}T${selectedTime}:00+03:00`);
       const ends_at = new Date(starts_at.getTime() + duration * 60000);
 
       const bookingData = {
         slug,
-        serviceId: selectedService._id,
-        is_online: selectedService.is_online || false,
+        serviceId: selectedService?._id || undefined,
+        is_online: selectedService?.is_online || false,
+        booking_type: bookingMode,
+        table_id: selectedTable?._id || "",
+        table_name: selectedTable?.name || "",
+        table_zone: selectedTable?.zone || "",
+        guest_count: bookingMode === "reservation" ? guestCount : 1,
         starts_at: starts_at.toISOString(),
         ends_at: ends_at.toISOString(),
         customer: {
@@ -390,8 +444,8 @@ const BookingPage = () => {
         {/* Progress Steps */}
         <div className="flex items-center justify-center mb-6">
           {[
-            { num: 1, label: "Hizmet" },
-            { num: 2, label: "Tarih & Saat" },
+            { num: 1, label: bookingMode === "reservation" ? "Kişi & Alan" : "Hizmet" },
+            { num: 2, label: bookingMode === "reservation" ? "Tarih, Saat & Masa" : "Tarih & Saat" },
             { num: 3, label: "Bilgiler" },
           ].map((s, idx) => {
             const active = step === s.num;
@@ -457,9 +511,112 @@ const BookingPage = () => {
 
         {/* Main Card */}
         <div className="bg-white dark:bg-[#16181F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm p-5 sm:p-7">
-          {/* Step 1: Service Selection */}
+          {/* Step 1: Service Selection OR Restaurant Guest & Zone Selection */}
           {step === 1 && (
-            <div>
+            <div className="space-y-5">
+              {business?.business_type === "hybrid" && (
+                <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 dark:bg-[#1C1F29]">
+                  <button
+                    type="button"
+                    onClick={() => setBookingMode("appointment")}
+                    className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                      bookingMode === "appointment"
+                        ? "bg-white dark:bg-[#252936] text-indigo-600 dark:text-indigo-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    📅 Hizmet Randevusu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBookingMode("reservation")}
+                    className={`py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                      bookingMode === "reservation"
+                        ? "bg-white dark:bg-[#252936] text-indigo-600 dark:text-indigo-400 shadow-sm"
+                        : "text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    🍽️ Masa / Alan Rezervasyonu
+                  </button>
+                </div>
+              )}
+
+              {bookingMode === "reservation" ? (
+                <div className="space-y-6 animate-ios-fade">
+                  <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <UtensilsCrossed className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                    Kaç Kişilik Masa Arıyorsunuz?
+                  </h2>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                      Kişi Sayısı
+                    </label>
+                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                      {[1, 2, 3, 4, 5, 6, 8, 10].map((num) => (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => setGuestCount(num)}
+                          className={`py-3 rounded-xl border text-sm font-bold transition-all ${
+                            guestCount === num
+                              ? "text-white border-transparent shadow-md scale-[1.04]"
+                              : "border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] text-slate-800 dark:text-slate-100"
+                          }`}
+                          style={guestCount === num ? { backgroundColor: accentColor } : {}}
+                        >
+                          {num === 10 ? "10+" : num}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                      Konum / Masa Tercihi
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        "all",
+                        ...Array.from(
+                          new Set(
+                            (business?.tables || [])
+                              .filter((t) => t.is_active !== false)
+                              .map((t) => t.zone || "Normal / İç Mekan")
+                          )
+                        ),
+                      ].map((z) => (
+                        <button
+                          key={z}
+                          type="button"
+                          onClick={() => setZoneFilter(z)}
+                          className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all ${
+                            zoneFilter === z
+                              ? "text-white border-transparent shadow-sm"
+                              : "border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] text-slate-700 dark:text-slate-200"
+                          }`}
+                          style={zoneFilter === z ? { backgroundColor: accentColor } : {}}
+                        >
+                          {z === "all" ? "Tüm Alanlar" : z}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep(2);
+                      setCalendarOpen(true);
+                    }}
+                    className="w-full py-3.5 text-white font-semibold rounded-xl shadow-md hover:opacity-95 transition-opacity"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    Tarih, Saat &amp; Masa Seç →
+                  </button>
+                </div>
+              ) : (
+                <div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-5 flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 Hizmet Seçin
@@ -548,6 +705,8 @@ const BookingPage = () => {
                       </div>
                     );
                   })}
+                </div>
+              )}
                 </div>
               )}
             </div>
@@ -773,6 +932,110 @@ const BookingPage = () => {
                   )}
                 </div>
               )}
+
+              {/* Interactive Table / Zone Picker (Restaurant & Reservation mode) */}
+              {bookingMode === "reservation" && selectedDate && selectedTime && (
+                <div className="mt-6 pt-6 border-t border-slate-200 dark:border-white/[0.08] space-y-4 animate-ios-fade">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Waves className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                      Masa / Alan Seçin ({guestCount} Kişi • {selectedTime})
+                    </h3>
+                  </div>
+
+                  {tablesLoading ? (
+                    <div className="text-center py-6">
+                      <div className="inline-block animate-spin rounded-full h-6 w-6 border-2 border-indigo-600 border-t-transparent"></div>
+                      <p className="mt-2 text-xs text-slate-500">Müsait masalar kontrol ediliyor...</p>
+                    </div>
+                  ) : availableTables.length === 0 ? (
+                    <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#1C1F29] p-5 text-center space-y-3">
+                      <p className="text-sm text-slate-600 dark:text-slate-400">
+                        Henüz özel masa planı tanımlanmamış; standart {guestCount} kişilik rezervasyonla devam edebilirsiniz.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTable({ _id: "standard", name: `${guestCount} Kişilik Masa`, zone: zoneFilter === "all" ? "Standart" : zoneFilter, capacity: guestCount });
+                          setStep(3);
+                        }}
+                        className="btn-primary text-sm"
+                      >
+                        Devam Et →
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {availableTables
+                        .filter((t) => zoneFilter === "all" || t.zone === zoneFilter)
+                        .map((table) => {
+                          const isPicked = selectedTable?._id === table._id;
+                          return (
+                            <button
+                              key={table._id}
+                              type="button"
+                              disabled={!table.available}
+                              onClick={() => {
+                                setSelectedTable(table);
+                                setStep(3);
+                              }}
+                              className={`rounded-2xl border p-4 text-left transition-all duration-200 flex flex-col justify-between gap-2.5 ${
+                                isPicked
+                                  ? "border-transparent text-white shadow-md scale-[1.01]"
+                                  : !table.available
+                                    ? "border-slate-200/70 dark:border-white/[0.06] bg-slate-100 dark:bg-[#1A1D26] opacity-55 cursor-not-allowed"
+                                    : "border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] hover:border-indigo-400 hover:-translate-y-0.5"
+                              }`}
+                              style={isPicked ? { backgroundColor: accentColor } : {}}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <p className="font-bold text-sm sm:text-base">{table.name}</p>
+                                  <p className={`text-xs mt-0.5 flex items-center gap-1 ${isPicked ? "text-white/90" : "text-indigo-600 dark:text-indigo-400"}`}>
+                                    <MapPin className="h-3.5 w-3.5" />
+                                    {table.zone}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                    !table.available
+                                      ? "bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400"
+                                      : isPicked
+                                        ? "bg-white/20 text-white"
+                                        : "bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                                  }`}
+                                >
+                                  <Users className="h-3 w-3" />
+                                  {table.reason === "booked"
+                                    ? "Dolu"
+                                    : table.reason === "capacity"
+                                      ? `${table.capacity} Kişilik`
+                                      : `${table.capacity} Kişilik • Müsait`}
+                                </span>
+                              </div>
+                              {Array.isArray(table.features) && table.features.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {table.features.map((f) => (
+                                    <span
+                                      key={f}
+                                      className={`rounded-lg px-2 py-0.5 text-[10px] font-semibold ${
+                                        isPicked
+                                          ? "bg-white/20 text-white"
+                                          : "bg-white dark:bg-[#252936] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.08]"
+                                      }`}
+                                    >
+                                      {f}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -796,13 +1059,19 @@ const BookingPage = () => {
               {/* Summary */}
               <div className="rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] p-4 mb-6 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-0.5">Randevu Özeti</p>
-                  <p className="font-bold text-slate-900 dark:text-white">{selectedService?.name}</p>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+                    {bookingMode === "reservation" ? "Rezervasyon Özeti" : "Randevu Özeti"}
+                  </p>
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    {bookingMode === "reservation"
+                      ? `${selectedTable?.name || "Masa"} • ${selectedTable?.zone || "Standart"} (${guestCount} Kişi)`
+                      : selectedService?.name}
+                  </p>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                     {formattedSelectedDate} • {selectedTime}
                   </p>
                 </div>
-                {selectedService?.price && (
+                {selectedService?.price && bookingMode !== "reservation" && (
                   <div className="text-right font-bold text-lg text-slate-900 dark:text-white tabular-nums">
                     {selectedService.price} {selectedService.currency || "TL"}
                   </div>

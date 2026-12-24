@@ -31,6 +31,18 @@ const appointmentSchema = new mongoose.Schema(
     },
     meet_url: { type: String, default: "" },
     reminder_sent: { type: Boolean, default: false },
+    booking_type: {
+      type: String,
+      enum: ["appointment", "reservation"],
+      default: "appointment",
+    },
+    table_id: { type: String, default: "" },
+    table_name: { type: String, default: "" },
+    table_zone: { type: String, default: "" },
+    guest_count: { type: Number, default: 1, min: 1 },
+    is_recurring: { type: Boolean, default: false },
+    recurrence_group_id: { type: String, default: "" },
+    recurrence_rule: { type: String, default: "" },
   },
   { timestamps: true }
 );

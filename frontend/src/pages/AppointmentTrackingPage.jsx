@@ -361,6 +361,20 @@ const AppointmentTrackingPage = () => {
               </div>
             </div>
 
+            {appointment.table_name && (
+              <div className="flex items-start gap-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-500/10 p-3.5 border border-indigo-200/80 dark:border-indigo-500/25 sm:col-span-2">
+                <div className="p-2 rounded-xl bg-indigo-100/80 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">
+                  <MapPin className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs text-indigo-700 dark:text-indigo-300 font-medium">Seçilen Masa / Alan</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                    {appointment.table_name} {appointment.table_zone ? `• ${appointment.table_zone}` : ""} ({appointment.guest_count || 1} Kişi)
+                  </p>
+                </div>
+              </div>
+            )}
+
             {service && (
               <div className="flex items-start gap-3 rounded-2xl bg-slate-50 dark:bg-[#1C1F29] p-3.5 border border-slate-100 dark:border-white/[0.06] sm:col-span-2">
                 <div className="p-2 rounded-xl bg-emerald-100/80 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">

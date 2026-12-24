@@ -16,6 +16,7 @@ const ROUTE_TITLES = [
   { match: "/owner/settings", title: "Ayarlar" },
   { match: "/owner", title: "Yönetici Özeti" },
   { match: "/business/appointments", title: "Randevular" },
+  { match: "/business/tables", title: "Masa & Alanlar" },
   { match: "/business/customers", title: "Müşteriler" },
   { match: "/business/services", title: "Hizmetler" },
   { match: "/business/finance", title: "Finans" },

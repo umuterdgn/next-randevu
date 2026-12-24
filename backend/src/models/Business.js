@@ -6,6 +6,25 @@ const businessSchema = new mongoose.Schema(
     slug: { type: String, unique: true, sparse: true, index: true, lowercase: true },
     name: { type: String, required: true, trim: true },
     sector: { type: String, required: true, trim: true },
+    business_type: {
+      type: String,
+      enum: ["appointment", "reservation", "hybrid"],
+      default: "appointment",
+      index: true,
+    },
+    tables: [
+      {
+        name: { type: String, required: true, trim: true },
+        capacity: { type: Number, required: true, default: 2, min: 1 },
+        zone: {
+          type: String,
+          default: "Normal / İç Mekan",
+          trim: true,
+        },
+        features: { type: [String], default: [] },
+        is_active: { type: Boolean, default: true },
+      },
+    ],
     phone: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true, lowercase: true },
     city: { type: String, default: "" },

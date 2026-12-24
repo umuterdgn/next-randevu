@@ -15,6 +15,7 @@ import {
   Settings,
   Package,
   MessageCircle,
+  UtensilsCrossed,
 } from "lucide-react";
 import api from "../api/client";
 import Modal from "./Modal";
@@ -99,6 +100,7 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
     { to: "/business/services", label: "Hizmetler", icon: Briefcase },
     { to: "/business/customers", label: "Müşteriler", icon: Users },
     { to: "/business/appointments", label: "Randevular", icon: CalendarDays },
+    { to: "/business/tables", label: "Masa & Alanlar", icon: UtensilsCrossed },
     { to: "/business/staff", label: "Personel Yönetimi", icon: Users, requiresFull: true },
     { to: "/business/branches", label: "Şubelerim", icon: Building2, requiresEnterprise: true },
     { to: "/business/finance", label: "Finans", icon: DollarSign },

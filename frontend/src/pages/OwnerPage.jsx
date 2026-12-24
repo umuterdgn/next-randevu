@@ -71,9 +71,69 @@ export default function OwnerPage() {
   const [loading, setLoading] = useState(false);
   const [showApproveModal, setShowApproveModal] = useState(false);
   const [showPlanModal, setShowPlanModal] = useState(false);
+  const [showCreateBusinessModal, setShowCreateBusinessModal] = useState(false);
+  const [creatingBusiness, setCreatingBusiness] = useState(false);
+  const [newBusinessForm, setNewBusinessForm] = useState({
+    name: "",
+    sector: "Restoran & Kafe",
+    business_type: "reservation",
+    city: "",
+    phone: "",
+    email: "",
+    password: "",
+    owner_name: "",
+    plan: "full",
+  });
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [selectedBusiness, setSelectedBusiness] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState("physical");
+
+  const OWNER_SECTORS = [
+    "Restoran & Kafe",
+    "Meyhane & Bistro",
+    "Beach Club & Otel",
+    "Kuaför & Güzellik",
+    "Berber",
+    "Klinik & Diş",
+    "Estetik & Lazer Merkezi",
+    "Pilates & Spor Salonu",
+    "Psikolog & Diyetisyen",
+    "Veteriner & Pet Kuaför",
+    "Oto Servis & Detailing",
+    "Halı Saha & Tenis Kortu",
+    "Toplantı & Etkinlik Alanı",
+    "Danışmanlık & Hukuk",
+    "Spa & Masaj",
+    "Diğer",
+  ];
+
+  const handleCreateBusiness = async (e) => {
+    e.preventDefault();
+    try {
+      setCreatingBusiness(true);
+      const { data } = await api.post("/owner/businesses", newBusinessForm);
+      if (data?.success) {
+        toast.success(data.message || "İşletme oluşturuldu!");
+        setShowCreateBusinessModal(false);
+        setNewBusinessForm({
+          name: "",
+          sector: "Restoran & Kafe",
+          business_type: "reservation",
+          city: "",
+          phone: "",
+          email: "",
+          password: "",
+          owner_name: "",
+          plan: "full",
+        });
+        load();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || "İşletme oluşturulamadı.");
+    } finally {
+      setCreatingBusiness(false);
+    }
+  };
 
   const [agentForm, setAgentForm] = useState({
     name: "",
@@ -514,7 +574,23 @@ export default function OwnerPage() {
       )}
 
       {activeTab === "businesses" && (
-        <div className="animate-in fade-in duration-300 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="space-y-4 animate-in fade-in duration-300">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Kayıtlı İşletmeler ({businesses.length})</h2>
+              <p className="text-xs text-slate-500">Randevu veya Rezervasyon (Restoran/Mekan) türünde yeni işletme ekleyebilir veya türünü değiştirebilirsiniz.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCreateBusinessModal(true)}
+              className="btn-primary gap-2"
+            >
+              <Building2 className="w-4 h-4" />
+              <span>+ Yeni İşletme Ekle</span>
+            </button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {!Array.isArray(businesses) || businesses.length === 0 ? (
             <p className="col-span-full text-center text-slate-500 py-10">
               Sistemde kayıtlı işletme bulunmuyor.
@@ -526,15 +602,30 @@ export default function OwnerPage() {
                 className="card flex flex-col justify-between hover:border-indigo-200 transition"
               >
                 <div>
-                  <div className="flex justify-between items-start mb-3">
+                  <div className="flex justify-between items-start mb-3 gap-2">
                     <h3 className="font-bold text-lg text-slate-800">
                       {b.name}
                     </h3>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-1.5 justify-end">
                       <span
                         className={`badge ${b.is_active !== false ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}
                       >
-                        {b.is_active !== false ? "Aktif" : "Pasif (Donduruldu)"}
+                        {b.is_active !== false ? "Aktif" : "Pasif"}
+                      </span>
+                      <span
+                        className={`badge ${
+                          b.business_type === "reservation"
+                            ? "bg-amber-100 text-amber-800"
+                            : b.business_type === "hybrid"
+                              ? "bg-teal-100 text-teal-800"
+                              : "bg-indigo-100 text-indigo-700"
+                        }`}
+                      >
+                        {b.business_type === "reservation"
+                          ? "🍽️ Rezervasyon"
+                          : b.business_type === "hybrid"
+                            ? "✨ Hibrit"
+                            : "📅 Randevu"}
                       </span>
                       <span
                         className={`badge ${
@@ -551,19 +642,37 @@ export default function OwnerPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="space-y-1 mb-4 text-sm text-slate-600">
+                  <div className="space-y-1.5 mb-4 text-sm text-slate-600">
                     <p className="flex items-center gap-2">
                       <Building2 className="w-4 h-4 text-slate-400" />{" "}
-                      {b.sector}
+                      {b.sector} {b.city ? `• ${b.city}` : ""}
                     </p>
                     <p className="flex items-center gap-2">
                       <CalendarDays className="w-4 h-4 text-slate-400" /> Kayıt:{" "}
-                      {new Date(b.createdAt).toLocaleDateString()}
+                      {new Date(b.createdAt).toLocaleDateString("tr-TR")}
                     </p>
-                    <p className="flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-slate-400" /> AI
-                      Kullanımı: {b.ai_usage_count || 0}
-                    </p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <span className="text-xs font-medium text-slate-500">Tür:</span>
+                      <select
+                        value={b.business_type || "appointment"}
+                        onChange={async (e) => {
+                          try {
+                            await api.patch(`/owner/businesses/${b._id}/type`, {
+                              business_type: e.target.value,
+                            });
+                            toast.success("İşletme türü güncellendi!");
+                            load();
+                          } catch {
+                            toast.error("İşletme türü güncellenemedi.");
+                          }
+                        }}
+                        className="input py-1 px-2 text-xs w-auto"
+                      >
+                        <option value="appointment">Randevu Sistemi</option>
+                        <option value="reservation">Rezervasyon (Restoran/Masa)</option>
+                        <option value="hybrid">Hibrit (Randevu + Masa)</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
 
@@ -624,6 +733,7 @@ export default function OwnerPage() {
               </div>
             ))
           )}
+          </div>
         </div>
       )}
 
@@ -1229,6 +1339,150 @@ export default function OwnerPage() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Create Business Modal (Owner) */}
+      {showCreateBusinessModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#16181F] border border-slate-200 dark:border-white/[0.08] rounded-3xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 animate-ios-zoom">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08] mb-4">
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                Yeni İşletme Ekle
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowCreateBusinessModal(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.08]"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleCreateBusiness} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold mb-1.5">İşletme Türü *</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: "appointment", label: "📅 Randevu" },
+                    { id: "reservation", label: "🍽️ Rezervasyon" },
+                    { id: "hybrid", label: "✨ Hibrit" },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setNewBusinessForm((p) => ({ ...p, business_type: t.id }))}
+                      className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-all ${
+                        newBusinessForm.business_type === t.id
+                          ? "bg-indigo-600 text-white border-indigo-600"
+                          : "bg-slate-50 dark:bg-[#1C1F29] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/[0.1]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">İşletme Adı *</label>
+                  <input
+                    required
+                    value={newBusinessForm.name}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, name: e.target.value }))}
+                    className="input"
+                    placeholder="Örn: Sahil Balık Restoran"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Sektör *</label>
+                  <select
+                    value={newBusinessForm.sector}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, sector: e.target.value }))}
+                    className="input"
+                  >
+                    {OWNER_SECTORS.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Yetkili Adı</label>
+                  <input
+                    value={newBusinessForm.owner_name}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, owner_name: e.target.value }))}
+                    className="input"
+                    placeholder="Ad Soyad"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Şehir</label>
+                  <input
+                    value={newBusinessForm.city}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, city: e.target.value }))}
+                    className="input"
+                    placeholder="Örn: Hatay"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Telefon *</label>
+                  <input
+                    required
+                    value={newBusinessForm.phone}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, phone: e.target.value }))}
+                    className="input"
+                    placeholder="05XX XXX XX XX"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Yönetici E-posta *</label>
+                  <input
+                    type="email"
+                    required
+                    value={newBusinessForm.email}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, email: e.target.value }))}
+                    className="input"
+                    placeholder="yonetici@isletme.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Giriş Şifresi</label>
+                  <input
+                    type="text"
+                    value={newBusinessForm.password}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, password: e.target.value }))}
+                    className="input"
+                    placeholder="Boş bırakılırsa varsayılan"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Paket</label>
+                  <select
+                    value={newBusinessForm.plan}
+                    onChange={(e) => setNewBusinessForm((p) => ({ ...p, plan: e.target.value }))}
+                    className="input"
+                  >
+                    <option value="physical">Fiziksel</option>
+                    <option value="online">Online</option>
+                    <option value="full">Full (Pro)</option>
+                    <option value="enterprise">Enterprise (Premium)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateBusinessModal(false)}
+                  className="btn-soft"
+                >
+                  İptal
+                </button>
+                <button type="submit" disabled={creatingBusiness} className="btn-primary">
+                  {creatingBusiness ? "Oluşturuluyor..." : "İşletmeyi Oluştur"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

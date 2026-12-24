@@ -23,6 +23,16 @@ import {
   Briefcase,
   BookOpen,
   Newspaper,
+  UtensilsCrossed,
+  Wine,
+  Umbrella,
+  HeartPulse,
+  PawPrint,
+  Trophy,
+  BarChart3,
+  Users,
+  MailCheck,
+  Clock,
 } from "lucide-react";
 import PublicLayout from "../layouts/PublicLayout";
 import { useI18n } from "../context/I18nContext";
@@ -75,12 +85,18 @@ export default function LandingPage() {
   ];
 
   const sectors = [
-    { icon: Scissors, name: { tr: "Kuaför & Güzellik", en: "Hair & Beauty", de: "Friseur & Beauty", ru: "Салоны красоты", ar: "الصالونات والتجميل" } },
-    { icon: Stethoscope, name: { tr: "Klinik & Diş", en: "Clinics & Dental", de: "Klinik & Zahnarzt", ru: "Клиники и медицина", ar: "العيادات والأسنان" } },
-    { icon: Dumbbell, name: { tr: "Pilates & Spor", en: "Pilates & Fitness", de: "Pilates & Fitness", ru: "Пилатес и фитнес", ar: "البيلاتس واللياقة" } },
-    { icon: Briefcase, name: { tr: "Danışmanlık & Hukuk", en: "Consulting & Legal", de: "Beratung & Recht", ru: "Консалтинг", ar: "الاستشارات والقانون" } },
-    { icon: Car, name: { tr: "Oto & Detailing", en: "Auto & Detailing", de: "Auto & Service", ru: "Автосервис", ar: "صيانة السيارات" } },
-    { icon: Building2, name: { tr: "Çok Şubeli Markalar", en: "Multi-Branch Chains", de: "Filialketten", ru: "Сети филиалов", ar: "السلاسل متعددة الفروع" } },
+    { icon: UtensilsCrossed, tag: "Rezervasyon", name: { tr: "Restoran & Kafe", en: "Restaurants & Cafes", de: "Restaurants & Cafés", ru: "Рестораны и кафе", ar: "المطاعم والمقاهي" } },
+    { icon: Wine, tag: "Masa Seçimi", name: { tr: "Meyhane & Bistro", en: "Bistro & Lounges", de: "Bistros & Lounges", ru: "Бистро и лаунжи", ar: "البيسترو واللاونج" } },
+    { icon: Umbrella, tag: "Loca / Plaj", name: { tr: "Beach Club & Otel", en: "Beach Clubs & Hotels", de: "Beach Clubs & Hotels", ru: "Бич-клабы и отели", ar: "النوادي الشاطئية والفنادق" } },
+    { icon: Scissors, tag: "Randevu", name: { tr: "Kuaför & Güzellik", en: "Hair & Beauty", de: "Friseur & Beauty", ru: "Салоны красоты", ar: "الصالونات والتجميل" } },
+    { icon: Stethoscope, tag: "Randevu", name: { tr: "Klinik & Diş", en: "Clinics & Dental", de: "Klinik & Zahnarzt", ru: "Клиники и медицина", ar: "العيادات والأسنان" } },
+    { icon: Dumbbell, tag: "Düzenli", name: { tr: "Pilates & Spor", en: "Pilates & Fitness", de: "Pilates & Fitness", ru: "Пилатес и фитнес", ar: "البيلاتس واللياقة" } },
+    { icon: HeartPulse, tag: "Online Meet", name: { tr: "Psikolog & Diyetisyen", en: "Psychologists & Dietitians", de: "Psychologen & Ernährung", ru: "Психологи и диетологи", ar: "الأطباء النفسيون والتغذية" } },
+    { icon: PawPrint, tag: "Randevu", name: { tr: "Veteriner & Pet Kuaför", en: "Vet & Pet Grooming", de: "Tierarzt & Pet-Salon", ru: "Ветеринария и груминг", ar: "البيطرة والعناية بالحيوانات" } },
+    { icon: Trophy, tag: "Alan / Saha", name: { tr: "Halı Saha & Tenis Kortu", en: "Sports Courts & Fields", de: "Sportplätze & Courts", ru: "Спортплощадки и корты", ar: "الملاعب الرياضية" } },
+    { icon: Briefcase, tag: "Danışmanlık", name: { tr: "Danışmanlık & Hukuk", en: "Consulting & Legal", de: "Beratung & Recht", ru: "Консалтинг", ar: "الاستشارات والقانون" } },
+    { icon: Car, tag: "Randevu", name: { tr: "Oto Servis & Detailing", en: "Auto & Detailing", de: "Auto & Service", ru: "Автосервис", ar: "صيانة السيارات" } },
+    { icon: Building2, tag: "Enterprise", name: { tr: "Çok Şubeli Markalar", en: "Multi-Branch Chains", de: "Filialketten", ru: "Сети филиалов", ar: "السلاسل متعددة الفروع" } },
   ];
 
   const features = [
@@ -280,23 +296,159 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {sectors.map((sec) => {
             const Icon = sec.icon;
             return (
               <div
                 key={sec.name.en}
-                className="card ios-press flex flex-col items-center justify-center p-4 text-center"
+                className="card ios-press group flex flex-col items-center justify-center p-4 text-center hover:-translate-y-1 hover:border-indigo-300 dark:hover:border-indigo-500/40 transition-all duration-300"
               >
-                <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300 group-hover:scale-110 transition-transform duration-300">
                   <Icon className="h-5 w-5" />
                 </div>
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 sm:text-sm">
                   {sec.name[lang] || sec.name.tr}
                 </span>
+                {sec.tag && (
+                  <span className="mt-1.5 rounded-full bg-slate-100 dark:bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    {sec.tag}
+                  </span>
+                )}
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* Data-Driven Campaigns Showcase: Kampanyanızı Tahminle Değil Rakamla Kurun */}
+      <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="rounded-[32px] border border-indigo-200/80 dark:border-indigo-500/25 bg-gradient-to-br from-indigo-50/80 via-white to-sky-50/70 dark:from-[#141726] dark:via-[#12141E] dark:to-[#101826] p-6 sm:p-10 shadow-sm">
+          <div className="grid gap-8 lg:grid-cols-12 items-center">
+            <div className="lg:col-span-6 space-y-5">
+              <div className="inline-flex items-center gap-2 rounded-full bg-indigo-100 dark:bg-indigo-500/20 px-3.5 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                <BarChart3 className="h-3.5 w-3.5" />
+                <span>Veriye Dayalı Büyüme</span>
+              </div>
+              <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                Kampanyanızı Tahminle Değil{" "}
+                <span className="bg-gradient-to-r from-[#007AFF] to-indigo-600 bg-clip-text text-transparent dark:from-sky-400 dark:to-indigo-400">
+                  Rakamla Kurun
+                </span>
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+                Hangi gün ve saatlerin dolduğunu, hangilerinin boş geçtiğini görün. Yeni gelenlerle geri dönenleri ayırın, en çok kazandıran hizmetinizi bilin.
+              </p>
+
+              <div className="space-y-3.5 pt-2">
+                <div className="flex items-start gap-3.5 rounded-2xl bg-white/80 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.08] p-4 hover:-translate-y-0.5 transition-transform">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
+                      Boş Saatinizi Görün
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+                      Popüler gün ve saatleriniz grafikte çıkar; indiriminizi sakin saatlere koyarsınız.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3.5 rounded-2xl bg-white/80 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.08] p-4 hover:-translate-y-0.5 transition-transform">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">
+                    <Users className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
+                      Kim Geri Geliyor Bilin
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+                      Yeni ve tekrar eden müşteri oranını görün; müşteriniz size dönüyor mu, rakamla bilin.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3.5 rounded-2xl bg-white/80 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.08] p-4 hover:-translate-y-0.5 transition-transform">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">
+                    <MailCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
+                      Ayın Özeti Size Gelsin
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+                      Plus, Pro ve Premium paketlerde her ayın ilk günü randevu sayınız, gerçekleşme oranınız ve popüler hizmetleriniz e-postanıza gelir.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Animated Live Visual Mockup */}
+            <div className="lg:col-span-6">
+              <div className="rounded-3xl border border-slate-200/90 dark:border-white/[0.1] bg-white dark:bg-[#16181F] p-5 sm:p-6 shadow-xl shadow-indigo-500/5 space-y-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                      Saatlik Doluluk Haritası
+                    </p>
+                    <p className="text-base font-bold text-slate-900 dark:text-white">
+                      Sakin Saat Fırsatı: 14:00 – 16:00
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-amber-100 dark:bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300 animate-pulse">
+                    %15 İndirim Önerisi
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-7 gap-2 items-end h-36 pt-4">
+                  {[
+                    { h: "10:00", pct: 72, quiet: false },
+                    { h: "12:00", pct: 88, quiet: false },
+                    { h: "14:00", pct: 24, quiet: true },
+                    { h: "15:00", pct: 30, quiet: true },
+                    { h: "17:00", pct: 92, quiet: false },
+                    { h: "19:00", pct: 96, quiet: false },
+                    { h: "21:00", pct: 80, quiet: false },
+                  ].map((bar) => (
+                    <div key={bar.h} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                      <div
+                        className={`w-full rounded-t-xl transition-all duration-500 ${
+                          bar.quiet
+                            ? "bg-amber-400/90 dark:bg-amber-500/80"
+                            : "bg-gradient-to-t from-indigo-600 to-sky-400"
+                        }`}
+                        style={{ height: `${bar.pct}%` }}
+                      />
+                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                        {bar.h}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-white/[0.08]">
+                  <div className="rounded-2xl bg-emerald-50/80 dark:bg-emerald-500/10 p-3.5">
+                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      Geri Dönen Müşteri
+                    </p>
+                    <p className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5">
+                      %68
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-indigo-50/80 dark:bg-indigo-500/10 p-3.5">
+                    <p className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                      Gerçekleşme Oranı
+                    </p>
+                    <p className="text-2xl font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums mt-0.5">
+                      %94
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

@@ -110,16 +110,81 @@ router.get(
 );
 
 /**
+ * GET /tables-availability
+ * Restoran/Rezervasyon için seçilen tarih ve saatteki müsait masaları döndürür
+ */
+router.get(
+  "/tables-availability",
+  asyncHandler(async (req, res) => {
+    const { slug, date, time, duration = 90, guests = 1 } = req.query;
+    if (!slug || !date || !time) {
+      return res.status(400).json({ success: false, message: "slug, date ve time gereklidir" });
+    }
+
+    const business = await Business.findOne({ slug }).lean();
+    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı" });
+
+    const startDate = new Date(`${date}T${time}:00+03:00`);
+    const durMin = Math.max(30, Number(duration) || 90);
+    const endDate = new Date(startDate.getTime() + durMin * 60000);
+    const minGuests = Math.max(1, Number(guests) || 1);
+
+    const overlapping = await Appointment.find({
+      business_id: business.business_id,
+      starts_at: { $lt: endDate },
+      ends_at: { $gt: startDate },
+      status: { $nin: ["cancelled", "rejected", "no_show"] },
+      table_id: { $ne: "" },
+    })
+      .select("table_id")
+      .lean();
+
+    const bookedIds = new Set(overlapping.map((a) => String(a.table_id)));
+
+    const tables = (business.tables || [])
+      .filter((t) => t.is_active !== false)
+      .map((t) => {
+        const idStr = String(t._id);
+        const isBooked = bookedIds.has(idStr);
+        const tooSmall = Number(t.capacity || 2) < minGuests;
+        return {
+          _id: idStr,
+          name: t.name,
+          capacity: t.capacity,
+          zone: t.zone || "Normal / İç Mekan",
+          features: t.features || [],
+          available: !isBooked && !tooSmall,
+          reason: isBooked ? "booked" : tooSmall ? "capacity" : "available",
+        };
+      });
+
+    res.json({ success: true, data: tables });
+  })
+);
+
+/**
  * POST /book
- * Yeni bir randevu oluşturur
+ * Yeni bir randevu veya masa rezervasyonu oluşturur
  */
 router.post(
   "/book",
   asyncHandler(async (req, res) => {
-    const { slug, serviceId, starts_at, ends_at, customer, is_online } =
-      req.body;
+    const {
+      slug,
+      serviceId,
+      starts_at,
+      ends_at,
+      customer,
+      is_online,
+      table_id = "",
+      table_name = "",
+      table_zone = "",
+      guest_count = 1,
+      booking_type = "appointment",
+      note = "",
+    } = req.body;
 
-    if (!slug || !serviceId || !starts_at || !ends_at || !customer) {
+    if (!slug || !starts_at || !ends_at || !customer || (!serviceId && !table_id)) {
       return res
         .status(400)
         .json({ success: false, message: "Eksik parametre" });
@@ -154,28 +219,44 @@ router.post(
         .json({ success: false, message: "Geçersiz veya geçmiş tarih" });
     }
 
-    const maxAllowed = business?.bookingSettings?.maxConcurrent || 1;
-    const activeAppointmentsCount = await Appointment.countDocuments({
-      business_id: business.business_id, // DÜZELTME
-      starts_at: { $lt: endDate },
-      ends_at: { $gt: startDate },
-      status: { $nin: ["cancelled", "rejected", "no_show"] },
-    });
+    // Table reservation conflict check vs standard service capacity check
+    if (table_id) {
+      const tableConflict = await Appointment.countDocuments({
+        business_id: business.business_id,
+        table_id: String(table_id),
+        starts_at: { $lt: endDate },
+        ends_at: { $gt: startDate },
+        status: { $nin: ["cancelled", "rejected", "no_show"] },
+      });
+      if (tableConflict > 0) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Seçilen masa bu saatte doludur, lütfen başka bir masa seçin." });
+      }
+    } else {
+      const maxAllowed = business?.bookingSettings?.maxConcurrent || 1;
+      const activeAppointmentsCount = await Appointment.countDocuments({
+        business_id: business.business_id,
+        starts_at: { $lt: endDate },
+        ends_at: { $gt: startDate },
+        status: { $nin: ["cancelled", "rejected", "no_show"] },
+      });
 
-    if (activeAppointmentsCount >= maxAllowed) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Seçilen saat doludur" });
+      if (activeAppointmentsCount >= maxAllowed) {
+        return res
+          .status(400)
+          .json({ success: false, message: "Seçilen saat doludur" });
+      }
     }
 
     let existingCustomer = await Customer.findOne({
-      business_id: business.business_id, // DÜZELTME
+      business_id: business.business_id,
       phone: customer.phone,
     });
 
     if (!existingCustomer) {
       existingCustomer = await Customer.create({
-        business_id: business.business_id, // DÜZELTME
+        business_id: business.business_id,
         name: `${customer.firstName} ${customer.lastName}`,
         phone: customer.phone,
         email: customer.email || "",
@@ -188,13 +269,19 @@ router.post(
         business.auto_approve_appointments !== false ? "approved" : "pending";
 
       appointment = await Appointment.create({
-        business_id: business.business_id, // DÜZELTME
+        business_id: business.business_id,
         customer_id: existingCustomer._id,
         customer_phone: customer.phone,
-        service_id: serviceId,
+        service_id: serviceId || undefined,
         starts_at: startDate,
         ends_at: endDate,
         status: appointmentStatus,
+        booking_type: table_id || booking_type === "reservation" ? "reservation" : "appointment",
+        table_id: table_id ? String(table_id) : "",
+        table_name: table_name || "",
+        table_zone: table_zone || "",
+        guest_count: Math.max(1, Number(guest_count) || 1),
+        note: note || "",
       });
     } catch (error) {
       console.error("Appointment creation error:", error);
@@ -332,6 +419,10 @@ router.get(
             status: appointment.status,
             business_id: appointment.business_id,
             meet_url: appointment.meet_url || "",
+            booking_type: appointment.booking_type || "appointment",
+            table_name: appointment.table_name || "",
+            table_zone: appointment.table_zone || "",
+            guest_count: appointment.guest_count || 1,
           },
           service: service
             ? {

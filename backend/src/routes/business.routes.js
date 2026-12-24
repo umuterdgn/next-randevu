@@ -50,6 +50,8 @@ import {
 } from "../validators/business.validators.js";
 import { Business } from "../models/Business.js";
 import { Appointment } from "../models/Appointment.js";
+import { Service } from "../models/Service.js";
+import { computeBusinessInsights, sendMonthlySummaryEmail } from "../services/analytics.service.js";
 
 const router = Router();
 
@@ -239,6 +241,224 @@ router.get("/branches", asyncHandler(listBranches));
 
 // Extra services route
 router.patch("/appointments/:id/extra-services", asyncHandler(addExtraServices));
+
+// Reschedule appointment / reservation (İşletme Panelinden Erteleme)
+router.patch(
+  "/appointments/:id/reschedule",
+  asyncHandler(async (req, res) => {
+    const { starts_at, ends_at, table_id, table_name, table_zone, guest_count, note } = req.body || {};
+    if (!starts_at) {
+      return res.status(400).json({ success: false, message: "Yeni başlangıç tarihi ve saati gereklidir." });
+    }
+
+    const existing = await Appointment.findOne({ _id: req.params.id, business_id: req.business_id });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: "Randevu/rezervasyon bulunamadı." });
+    }
+
+    const oldDurationMs =
+      existing.ends_at && existing.starts_at
+        ? Math.max(15 * 60000, new Date(existing.ends_at) - new Date(existing.starts_at))
+        : 60 * 60000;
+
+    const newStart = new Date(starts_at);
+    const newEnd = ends_at ? new Date(ends_at) : new Date(newStart.getTime() + oldDurationMs);
+
+    if (isNaN(newStart.getTime()) || isNaN(newEnd.getTime())) {
+      return res.status(400).json({ success: false, message: "Geçersiz tarih formatı." });
+    }
+
+    existing.starts_at = newStart;
+    existing.ends_at = newEnd;
+    if (table_id !== undefined) existing.table_id = table_id;
+    if (table_name !== undefined) existing.table_name = table_name;
+    if (table_zone !== undefined) existing.table_zone = table_zone;
+    if (guest_count !== undefined) existing.guest_count = Math.max(1, Number(guest_count) || 1);
+    if (note !== undefined) existing.note = note;
+    existing.reminder_sent = false;
+    await existing.save();
+
+    res.json({ success: true, message: "Randevu/rezervasyon başarıyla ertelendi.", data: existing });
+  })
+);
+
+// Recurring appointments / reservations (Düzenli Randevu Oluşturma)
+router.post(
+  "/appointments/recurring",
+  asyncHandler(async (req, res) => {
+    const {
+      customer_id,
+      customer_phone = "",
+      service_id,
+      staff_id = null,
+      starts_at,
+      duration_minutes = 60,
+      frequency = "weekly", // "weekly" | "biweekly" | "monthly"
+      occurrences = 4,
+      table_id = "",
+      table_name = "",
+      table_zone = "",
+      guest_count = 1,
+      note = "",
+    } = req.body || {};
+
+    if (!starts_at) {
+      return res.status(400).json({ success: false, message: "Başlangıç tarihi ve saati zorunludur." });
+    }
+
+    const baseStart = new Date(starts_at);
+    if (isNaN(baseStart.getTime())) {
+      return res.status(400).json({ success: false, message: "Geçersiz başlangıç tarihi." });
+    }
+
+    const count = Math.max(2, Math.min(12, Number(occurrences) || 4));
+    let durMin = Math.max(15, Number(duration_minutes) || 60);
+    if (service_id) {
+      const svc = await Service.findById(service_id).lean();
+      if (svc?.duration) durMin = Number(svc.duration) || durMin;
+    }
+
+    let phoneToUse = customer_phone;
+    if (customer_id && !phoneToUse) {
+      const cust = await Customer.findById(customer_id).lean();
+      if (cust?.phone) phoneToUse = cust.phone;
+    }
+
+    const groupId = `rec_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
+    const created = [];
+
+    for (let i = 0; i < count; i++) {
+      const nextStart = new Date(baseStart);
+      if (frequency === "biweekly") {
+        nextStart.setDate(baseStart.getDate() + i * 14);
+      } else if (frequency === "monthly") {
+        nextStart.setMonth(baseStart.getMonth() + i);
+      } else {
+        nextStart.setDate(baseStart.getDate() + i * 7);
+      }
+      const nextEnd = new Date(nextStart.getTime() + durMin * 60000);
+
+      const apt = await Appointment.create({
+        business_id: req.business_id,
+        customer_id: customer_id || undefined,
+        customer_phone: phoneToUse,
+        service_id: service_id || undefined,
+        staff_id: staff_id || null,
+        starts_at: nextStart,
+        ends_at: nextEnd,
+        status: "approved",
+        note: note || `Düzenli kayıt (${i + 1}/${count})`,
+        booking_type: table_id ? "reservation" : "appointment",
+        table_id,
+        table_name,
+        table_zone,
+        guest_count: Math.max(1, Number(guest_count) || 1),
+        is_recurring: true,
+        recurrence_group_id: groupId,
+        recurrence_rule: frequency,
+      });
+      created.push(apt);
+    }
+
+    res.status(201).json({
+      success: true,
+      message: `${created.length} adet düzenli randevu başarıyla oluşturuldu.`,
+      count: created.length,
+      data: created,
+    });
+  })
+);
+
+// Tables / Zones Management (Restoran & Rezervasyon Masaları CRUD)
+router.get(
+  "/tables",
+  asyncHandler(async (req, res) => {
+    const business = await Business.findOne({ business_id: req.business_id }).select("tables business_type").lean();
+    res.json({
+      success: true,
+      business_type: business?.business_type || "appointment",
+      data: business?.tables || [],
+    });
+  })
+);
+
+router.post(
+  "/tables",
+  asyncHandler(async (req, res) => {
+    const { name, capacity = 2, zone = "Normal / İç Mekan", features = [], is_active = true } = req.body || {};
+    if (!name?.trim()) {
+      return res.status(400).json({ success: false, message: "Masa / alan adı gereklidir." });
+    }
+    const business = await Business.findOne({ business_id: req.business_id });
+    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+
+    business.tables.push({
+      name: name.trim(),
+      capacity: Math.max(1, Number(capacity) || 2),
+      zone: zone.trim() || "Normal / İç Mekan",
+      features: Array.isArray(features) ? features : [],
+      is_active: Boolean(is_active),
+    });
+    await business.save();
+    res.status(201).json({ success: true, data: business.tables });
+  })
+);
+
+router.put(
+  "/tables/:tableId",
+  asyncHandler(async (req, res) => {
+    const business = await Business.findOne({ business_id: req.business_id });
+    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+
+    const table = business.tables.id(req.params.tableId);
+    if (!table) return res.status(404).json({ success: false, message: "Masa bulunamadı." });
+
+    const { name, capacity, zone, features, is_active } = req.body || {};
+    if (name !== undefined && name.trim()) table.name = name.trim();
+    if (capacity !== undefined) table.capacity = Math.max(1, Number(capacity) || 2);
+    if (zone !== undefined) table.zone = zone.trim();
+    if (features !== undefined && Array.isArray(features)) table.features = features;
+    if (is_active !== undefined) table.is_active = Boolean(is_active);
+
+    await business.save();
+    res.json({ success: true, data: business.tables });
+  })
+);
+
+router.delete(
+  "/tables/:tableId",
+  asyncHandler(async (req, res) => {
+    const business = await Business.findOne({ business_id: req.business_id });
+    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+
+    business.tables.pull(req.params.tableId);
+    await business.save();
+    res.json({ success: true, data: business.tables });
+  })
+);
+
+// Data-Driven Campaign Analytics & Monthly Summary Email
+router.get(
+  "/analytics/insights",
+  asyncHandler(async (req, res) => {
+    const days = Math.max(7, Math.min(365, Number(req.query.days) || 90));
+    const insights = await computeBusinessInsights(req.business_id, days);
+    res.json({ success: true, data: insights });
+  })
+);
+
+router.post(
+  "/analytics/send-monthly-summary",
+  asyncHandler(async (req, res) => {
+    const business = await Business.findOne({ business_id: req.business_id }).lean();
+    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+    await sendMonthlySummaryEmail(business);
+    res.json({
+      success: true,
+      message: `Aylık özet e-postası ${business.email} adresine gönderildi!`,
+    });
+  })
+);
 
 // Staff routes
 router.get("/staff/appointments", requireRole("staff"), asyncHandler(getStaffAppointments));

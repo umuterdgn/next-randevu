@@ -20,6 +20,7 @@ import {
   Sparkles,
   Sun,
   Users,
+  UtensilsCrossed,
   Wallet,
   X,
 } from "lucide-react";
@@ -86,6 +87,7 @@ export default function MobileTabBar({ user, businessData, logout }) {
 
   const businessMoreItems = [
     { to: "/business/services", label: "Hizmetler", icon: Briefcase, color: "bg-[#007AFF]" },
+    { to: "/business/tables", label: "Masa & Alanlar", icon: UtensilsCrossed, color: "bg-[#FF6B00]" },
     { to: "/business/cari", label: "Cari Hesaplar", icon: Wallet, color: "bg-[#34C759]" },
     { to: "/business/inventory", label: "Stok Yönetimi", icon: Package, color: "bg-[#FF9500]" },
     { to: "/business/campaigns", label: "AI Kampanyalar", icon: Megaphone, color: "bg-[#AF52DE]" },
