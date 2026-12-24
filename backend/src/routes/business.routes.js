@@ -422,6 +422,9 @@ router.put(
           if (upd.y !== undefined && upd.y !== null) tbl.y = Math.max(4, Math.min(96, Number(upd.y)));
           if (upd.shape && ["round", "rect", "booth", "vip"].includes(upd.shape)) tbl.shape = upd.shape;
           if (upd.rotation !== undefined) tbl.rotation = Number(upd.rotation) || 0;
+          if (upd.capacity !== undefined && upd.capacity !== null) tbl.capacity = Math.max(1, Number(upd.capacity) || 2);
+          if (upd.name !== undefined && String(upd.name).trim()) tbl.name = String(upd.name).trim();
+          if (upd.zone !== undefined && String(upd.zone).trim()) tbl.zone = String(upd.zone).trim();
         }
       }
     }
@@ -439,19 +442,43 @@ router.put(
 router.post(
   "/tables",
   asyncHandler(async (req, res) => {
-    const { name, capacity = 2, zone = "Normal / İç Mekan", features = [], is_active = true } = req.body || {};
+    const {
+      name,
+      capacity = 2,
+      zone = "Normal / İç Mekan",
+      features = [],
+      is_active = true,
+      x,
+      y,
+      shape,
+      rotation = 0,
+    } = req.body || {};
     if (!name?.trim()) {
       return res.status(400).json({ success: false, message: "Masa / alan adı gereklidir." });
     }
     const business = await Business.findOne({ business_id: req.business_id });
     if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
 
+    const cap = Math.max(1, Number(capacity) || 2);
+    const validShape = ["round", "rect", "booth", "vip"].includes(shape)
+      ? shape
+      : cap >= 6
+        ? "vip"
+        : cap >= 4
+          ? "rect"
+          : "round";
+
+    const idx = business.tables.length;
     business.tables.push({
       name: name.trim(),
-      capacity: Math.max(1, Number(capacity) || 2),
+      capacity: cap,
       zone: zone.trim() || "Normal / İç Mekan",
       features: Array.isArray(features) ? features : [],
       is_active: Boolean(is_active),
+      x: x !== undefined && x !== null ? Math.max(4, Math.min(96, Number(x))) : 18 + (idx % 4) * 21,
+      y: y !== undefined && y !== null ? Math.max(4, Math.min(96, Number(y))) : 28 + Math.floor(idx / 4) * 24,
+      shape: validShape,
+      rotation: Number(rotation) || 0,
     });
     await business.save();
     res.status(201).json({ success: true, data: business.tables });
@@ -467,12 +494,16 @@ router.put(
     const table = business.tables.id(req.params.tableId);
     if (!table) return res.status(404).json({ success: false, message: "Masa bulunamadı." });
 
-    const { name, capacity, zone, features, is_active } = req.body || {};
+    const { name, capacity, zone, features, is_active, x, y, shape, rotation } = req.body || {};
     if (name !== undefined && name.trim()) table.name = name.trim();
     if (capacity !== undefined) table.capacity = Math.max(1, Number(capacity) || 2);
     if (zone !== undefined) table.zone = zone.trim();
     if (features !== undefined && Array.isArray(features)) table.features = features;
     if (is_active !== undefined) table.is_active = Boolean(is_active);
+    if (x !== undefined && x !== null) table.x = Math.max(4, Math.min(96, Number(x)));
+    if (y !== undefined && y !== null) table.y = Math.max(4, Math.min(96, Number(y)));
+    if (shape && ["round", "rect", "booth", "vip"].includes(shape)) table.shape = shape;
+    if (rotation !== undefined) table.rotation = Number(rotation) || 0;
 
     await business.save();
     res.json({ success: true, data: business.tables });

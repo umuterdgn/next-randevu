@@ -13,6 +13,7 @@ import {
   Wine,
   Trees,
   Maximize2,
+  Plus,
 } from "lucide-react";
 
 export const FLOOR_THEMES = {
@@ -171,12 +172,14 @@ export default function FloorPlanCanvas({
   onSelectEditorItem,
   onMoveTable,
   onMoveElement,
+  onRequestAddTable,
   defaultView = "3d",
 }) {
   const [viewMode, setViewMode] = useState(defaultView);
   const [yaw, setYaw] = useState(-16);
   const [tilt, setTilt] = useState(48);
   const [hoveredTable, setHoveredTable] = useState(null);
+  const [placeMode, setPlaceMode] = useState(false);
   const boardRef = useRef(null);
   const dragRef = useRef(null);
 
@@ -221,35 +224,77 @@ export default function FloorPlanCanvas({
     dragRef.current = null;
   };
 
+  const handleBoardClick = (e) => {
+    if (mode !== "editor") return;
+    if (e.target !== e.currentTarget) return;
+    if (placeMode && onRequestAddTable) {
+      const pos = getBoardPercent(e.clientX, e.clientY) || { x: 50, y: 50 };
+      setPlaceMode(false);
+      onRequestAddTable(pos);
+      return;
+    }
+    onSelectEditorItem?.(null);
+  };
+
   return (
     <div className="space-y-3">
       {/* Top 2D / 3D Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#16181F] px-3.5 py-2.5">
-        <div className="inline-flex rounded-xl bg-slate-100 dark:bg-[#1C1F29] p-1">
-          <button
-            type="button"
-            onClick={() => setViewMode("3d")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-              is3D
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-            }`}
-          >
-            <Box className="h-3.5 w-3.5" />
-            <span>3D Görünüm</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("2d")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-              !is3D
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>2D Kroki</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-[#1C1F29] p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("3d")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                is3D
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Box className="h-3.5 w-3.5" />
+              <span>3D Görünüm</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("2d")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                !is3D
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>2D Kroki</span>
+            </button>
+          </div>
+
+          {mode === "editor" && onRequestAddTable && (
+            <button
+              type="button"
+              onClick={() => {
+                if (is3D) {
+                  // 3D modda doğrudan yeni masa ekle ve detay formunu aç
+                  onRequestAddTable(null);
+                } else {
+                  setPlaceMode((p) => !p);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all ${
+                placeMode
+                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm animate-pulse"
+                  : "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>
+                {placeMode
+                  ? "Krokide Masa Konumuna Tıklayın (İptal)"
+                  : is3D
+                    ? "3D Krokiye Masa Ekle"
+                    : "Krokiye Tıkla & Masa Ekle"}
+              </span>
+            </button>
+          )}
         </div>
 
         {is3D ? (
@@ -304,8 +349,10 @@ export default function FloorPlanCanvas({
         <div className="w-full h-full flex items-center justify-center p-4 sm:p-6">
           <div
             ref={boardRef}
-            onClick={() => mode === "editor" && onSelectEditorItem?.(null)}
-            className="relative w-full h-full max-w-[780px] rounded-2xl transition-transform duration-500 ease-out"
+            onClick={handleBoardClick}
+            className={`relative w-full h-full max-w-[780px] rounded-2xl transition-transform duration-500 ease-out ${
+              placeMode ? "cursor-crosshair ring-4 ring-emerald-400/60" : ""
+            }`}
             style={{
               ...themeCfg.style,
               transform: is3D
@@ -327,6 +374,12 @@ export default function FloorPlanCanvas({
                 <div
                   key={el.id}
                   onPointerDown={(e) => handlePointerDownItem(e, "element", el.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (mode === "editor") {
+                      onSelectEditorItem?.({ kind: "element", id: el.id });
+                    }
+                  }}
                   style={{
                     left: `${el.x}%`,
                     top: `${el.y}%`,
@@ -409,6 +462,10 @@ export default function FloorPlanCanvas({
                   onMouseLeave={() => mode === "customer" && setHoveredTable(null)}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (mode === "editor") {
+                      onSelectEditorItem?.({ kind: "table", id: idStr });
+                      return;
+                    }
                     if (mode === "customer" && isAvailable) {
                       onSelectTable?.(t);
                     }

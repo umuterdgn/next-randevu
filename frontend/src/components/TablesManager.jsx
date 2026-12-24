@@ -48,9 +48,18 @@ const EMPTY_TABLE = {
   name: "",
   capacity: 4,
   zone: "Deniz Manzaralı",
+  shape: "rect",
   features: [],
   is_active: true,
 };
+
+const CAPACITY_PRESETS = [2, 4, 6, 8, 10, 12];
+const SHAPE_OPTIONS = [
+  { id: "round", label: "Yuvarlak" },
+  { id: "rect", label: "Dikdörtgen" },
+  { id: "booth", label: "Loca" },
+  { id: "vip", label: "VIP" },
+];
 
 export default function TablesManager() {
   const [tables, setTables] = useState([]);
@@ -61,6 +70,7 @@ export default function TablesManager() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [pendingCoords, setPendingCoords] = useState(null);
   const [form, setForm] = useState(EMPTY_TABLE);
   const [saving, setSaving] = useState(false);
 
@@ -144,6 +154,9 @@ export default function TablesManager() {
           y: t.y,
           shape: t.shape || "round",
           rotation: t.rotation || 0,
+          capacity: Number(t.capacity) || 2,
+          name: t.name,
+          zone: t.zone,
         })),
       });
       toast.success("2D/3D Kroki ve masa dizilimi kaydedildi!");
@@ -168,18 +181,24 @@ export default function TablesManager() {
     loadTables();
   }, []);
 
-  const openAdd = () => {
+  const openAdd = (coords = null) => {
     setEditing(null);
-    setForm(EMPTY_TABLE);
+    setPendingCoords(coords && typeof coords.x === "number" ? coords : null);
+    setForm({
+      ...EMPTY_TABLE,
+      name: `Masa ${tables.length + 1}`,
+    });
     setShowModal(true);
   };
 
   const openEdit = (t) => {
     setEditing(t);
+    setPendingCoords(null);
     setForm({
       name: t.name || "",
       capacity: t.capacity || 2,
       zone: t.zone || "Normal / İç Mekan",
+      shape: t.shape || (t.capacity >= 6 ? "vip" : t.capacity >= 4 ? "rect" : "round"),
       features: Array.isArray(t.features) ? t.features : [],
       is_active: t.is_active !== false,
     });
@@ -199,15 +218,51 @@ export default function TablesManager() {
     e.preventDefault();
     try {
       setSaving(true);
+      // Mevcut masaların kaydedilmemiş yerel pozisyonlarını koru
+      const localPosMap = new Map(
+        tables.map((t) => [String(t._id), { x: t.x, y: t.y, shape: t.shape, rotation: t.rotation }])
+      );
+
       if (editing) {
         const { data } = await api.put(`/business/tables/${editing._id}`, form);
-        setTables(data?.data || []);
+        const list = Array.isArray(data?.data) ? data.data : [];
+        setTables(
+          list.map((t, i) => {
+            const prev = localPosMap.get(String(t._id));
+            return {
+              ...t,
+              x: t.x ?? prev?.x ?? 18 + (i % 4) * 21,
+              y: t.y ?? prev?.y ?? 28 + Math.floor(i / 4) * 24,
+              shape: String(t._id) === String(editing._id) ? form.shape : (t.shape || prev?.shape || "round"),
+              rotation: t.rotation ?? prev?.rotation ?? 0,
+            };
+          })
+        );
         toast.success("Masa güncellendi!");
       } else {
-        const { data } = await api.post("/business/tables", form);
-        setTables(data?.data || []);
-        toast.success("Masa eklendi!");
+        const payload = pendingCoords
+          ? { ...form, x: pendingCoords.x, y: pendingCoords.y }
+          : form;
+        const { data } = await api.post("/business/tables", payload);
+        const list = Array.isArray(data?.data) ? data.data : [];
+        const normalized = list.map((t, i) => {
+          const prev = localPosMap.get(String(t._id));
+          return {
+            ...t,
+            x: prev?.x ?? t.x ?? 18 + (i % 4) * 21,
+            y: prev?.y ?? t.y ?? 28 + Math.floor(i / 4) * 24,
+            shape: prev?.shape ?? t.shape ?? (t.capacity >= 6 ? "vip" : t.capacity >= 4 ? "rect" : "round"),
+            rotation: prev?.rotation ?? t.rotation ?? 0,
+          };
+        });
+        setTables(normalized);
+        const newest = normalized[normalized.length - 1];
+        if (newest?._id) {
+          setSelectedItem({ kind: "table", id: String(newest._id) });
+        }
+        toast.success("Masa krokiye eklendi!");
       }
+      setPendingCoords(null);
       setShowModal(false);
     } catch (err) {
       toast.error(err.response?.data?.message || "Kaydedilemedi.");
@@ -367,81 +422,212 @@ export default function TablesManager() {
 
           {/* Selected Item Inspector */}
           {(selectedElementObj || selectedTableObj) && (
-            <div className="card border-amber-300 dark:border-amber-500/40 py-3 px-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="card border-amber-300 dark:border-amber-500/40 py-3.5 px-4 space-y-3">
               {selectedTableObj ? (
                 <>
-                  <div className="flex items-center gap-2 text-xs font-bold">
-                    <span className="text-amber-600 dark:text-amber-400">Seçili Masa:</span>
-                    <span>{selectedTableObj.name}</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {[
-                      { id: "round", label: "Yuvarlak" },
-                      { id: "rect", label: "Dikdörtgen" },
-                      { id: "booth", label: "Loca" },
-                      { id: "vip", label: "VIP" },
-                    ].map((sh) => (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold">
+                      <span className="rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 px-2 py-0.5">
+                        Seçili Masa
+                      </span>
+                      <span className="text-sm text-slate-900 dark:text-white">{selectedTableObj.name}</span>
+                      <span className="text-slate-500 font-medium">({selectedTableObj.zone})</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
                       <button
-                        key={sh.id}
+                        type="button"
+                        onClick={() => openEdit(selectedTableObj)}
+                        className="btn-soft py-1 px-2.5 min-h-8 text-xs gap-1"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" /> Detaylar
+                      </button>
+                      <button
                         type="button"
                         onClick={() =>
                           setTables((prev) =>
                             prev.map((t) =>
                               String(t._id) === String(selectedTableObj._id)
-                                ? { ...t, shape: sh.id }
+                                ? { ...t, rotation: ((t.rotation || 0) + 45) % 360 }
                                 : t
                             )
                           )
                         }
-                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
-                          (selectedTableObj.shape || "round") === sh.id
-                            ? "bg-indigo-600 text-white border-indigo-600"
-                            : "bg-slate-50 dark:bg-[#1C1F29] border-slate-200 dark:border-white/[0.1]"
-                        }`}
+                        className="btn-soft py-1 px-2.5 min-h-8 text-xs gap-1"
                       >
-                        {sh.label}
+                        <RotateCw className="h-3.5 w-3.5" /> Döndür
                       </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTables((prev) =>
-                          prev.map((t) =>
-                            String(t._id) === String(selectedTableObj._id)
-                              ? { ...t, rotation: ((t.rotation || 0) + 45) % 360 }
-                              : t
-                          )
-                        )
-                      }
-                      className="btn-soft py-1 px-2.5 min-h-8 text-xs gap-1"
-                    >
-                      <RotateCw className="h-3.5 w-3.5" /> Döndür
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleDelete(selectedTableObj);
+                          setSelectedItem(null);
+                        }}
+                        className="rounded-lg bg-rose-50 dark:bg-rose-500/15 px-2.5 py-1.5 text-xs font-semibold text-rose-600"
+                      >
+                        Sil
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 dark:border-white/[0.08]">
+                    {/* Kapasite (Kaç Kişilik) Seçici */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">
+                        Kaç Kişilik:
+                      </span>
+                      {CAPACITY_PRESETS.map((cap) => (
+                        <button
+                          key={cap}
+                          type="button"
+                          onClick={() =>
+                            setTables((prev) =>
+                              prev.map((t) =>
+                                String(t._id) === String(selectedTableObj._id)
+                                  ? { ...t, capacity: cap }
+                                  : t
+                              )
+                            )
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-xs font-bold border transition-all ${
+                            Number(selectedTableObj.capacity) === cap
+                              ? "bg-emerald-600 text-white border-emerald-600"
+                              : "bg-slate-50 dark:bg-[#1C1F29] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/[0.1]"
+                          }`}
+                        >
+                          {cap}
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        min="1"
+                        max="50"
+                        value={selectedTableObj.capacity}
+                        onChange={(e) => {
+                          const val = Math.max(1, Math.min(50, Number(e.target.value) || 1));
+                          setTables((prev) =>
+                            prev.map((t) =>
+                              String(t._id) === String(selectedTableObj._id)
+                                ? { ...t, capacity: val }
+                                : t
+                            )
+                          );
+                        }}
+                        className="input py-1 px-2 text-xs font-bold w-14 text-center"
+                        title="Özel Kişi Sayısı"
+                      />
+                    </div>
+
+                    {/* Masa Şekli Seçici */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">
+                        Şekil:
+                      </span>
+                      {SHAPE_OPTIONS.map((sh) => (
+                        <button
+                          key={sh.id}
+                          type="button"
+                          onClick={() =>
+                            setTables((prev) =>
+                              prev.map((t) =>
+                                String(t._id) === String(selectedTableObj._id)
+                                  ? { ...t, shape: sh.id }
+                                  : t
+                              )
+                            )
+                          }
+                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
+                            (selectedTableObj.shape || "round") === sh.id
+                              ? "bg-indigo-600 text-white border-indigo-600"
+                              : "bg-slate-50 dark:bg-[#1C1F29] border-slate-200 dark:border-white/[0.1]"
+                          }`}
+                        >
+                          {sh.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-amber-600 dark:text-amber-400">Seçili Unsur:</span>
-                    <input
-                      type="text"
-                      value={selectedElementObj.label}
-                      onChange={(e) =>
-                        setFloorPlan((prev) => ({
-                          ...prev,
-                          elements: prev.elements.map((el) =>
-                            el.id === selectedElementObj.id ? { ...el, label: e.target.value } : el
-                          ),
-                        }))
-                      }
-                      className="input py-1 px-2.5 text-xs w-36"
-                    />
-                    <label className="text-[11px] flex items-center gap-1">
-                      G:
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-xs font-bold">
+                        Seçili Unsur
+                      </span>
+                      <input
+                        type="text"
+                        value={selectedElementObj.label}
+                        onChange={(e) =>
+                          setFloorPlan((prev) => ({
+                            ...prev,
+                            elements: prev.elements.map((el) =>
+                              el.id === selectedElementObj.id ? { ...el, label: e.target.value } : el
+                            ),
+                          }))
+                        }
+                        placeholder="Etiket adı"
+                        className="input py-1 px-2.5 text-xs w-40"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFloorPlan((prev) => ({
+                            ...prev,
+                            elements: prev.elements.map((el) =>
+                              el.id === selectedElementObj.id
+                                ? { ...el, rotation: ((el.rotation || 0) + 45) % 360 }
+                                : el
+                            ),
+                          }))
+                        }
+                        className="btn-soft py-1 px-2.5 min-h-8 text-xs gap-1"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" /> Döndür ({selectedElementObj.rotation || 0}°)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFloorPlan((prev) => ({
+                            ...prev,
+                            elements: prev.elements.filter((el) => el.id !== selectedElementObj.id),
+                          }));
+                          setSelectedItem(null);
+                        }}
+                        className="rounded-lg bg-rose-50 dark:bg-rose-500/15 px-2.5 py-1.5 text-xs font-semibold text-rose-600"
+                      >
+                        Sil
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Boyut Ayarlama (Genişlik & Yükseklik) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-white/[0.08]">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 w-20 shrink-0">
+                        Genişlik (%{selectedElementObj.width})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFloorPlan((prev) => ({
+                            ...prev,
+                            elements: prev.elements.map((el) =>
+                              el.id === selectedElementObj.id
+                                ? { ...el, width: Math.max(4, Number(el.width) - 4) }
+                                : el
+                            ),
+                          }))
+                        }
+                        className="h-7 w-7 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] font-bold text-xs"
+                      >
+                        −
+                      </button>
                       <input
                         type="range"
-                        min="6"
-                        max="96"
+                        min="4"
+                        max="98"
                         value={selectedElementObj.width}
                         onChange={(e) =>
                           setFloorPlan((prev) => ({
@@ -451,15 +637,50 @@ export default function TablesManager() {
                             ),
                           }))
                         }
-                        className="w-20"
+                        className="flex-1 accent-indigo-600"
                       />
-                    </label>
-                    <label className="text-[11px] flex items-center gap-1">
-                      Y:
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFloorPlan((prev) => ({
+                            ...prev,
+                            elements: prev.elements.map((el) =>
+                              el.id === selectedElementObj.id
+                                ? { ...el, width: Math.min(98, Number(el.width) + 4) }
+                                : el
+                            ),
+                          }))
+                        }
+                        className="h-7 w-7 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] font-bold text-xs"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 w-20 shrink-0">
+                        Yükseklik (%{selectedElementObj.height})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFloorPlan((prev) => ({
+                            ...prev,
+                            elements: prev.elements.map((el) =>
+                              el.id === selectedElementObj.id
+                                ? { ...el, height: Math.max(4, Number(el.height) - 3) }
+                                : el
+                            ),
+                          }))
+                        }
+                        className="h-7 w-7 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] font-bold text-xs"
+                      >
+                        −
+                      </button>
                       <input
                         type="range"
                         min="4"
-                        max="40"
+                        max="80"
                         value={selectedElementObj.height}
                         onChange={(e) =>
                           setFloorPlan((prev) => ({
@@ -469,40 +690,25 @@ export default function TablesManager() {
                             ),
                           }))
                         }
-                        className="w-20"
+                        className="flex-1 accent-indigo-600"
                       />
-                    </label>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFloorPlan((prev) => ({
-                          ...prev,
-                          elements: prev.elements.map((el) =>
-                            el.id === selectedElementObj.id
-                              ? { ...el, rotation: ((el.rotation || 0) + 45) % 360 }
-                              : el
-                          ),
-                        }))
-                      }
-                      className="btn-soft py-1 px-2.5 min-h-8 text-xs gap-1"
-                    >
-                      <RotateCw className="h-3.5 w-3.5" /> Döndür
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFloorPlan((prev) => ({
-                          ...prev,
-                          elements: prev.elements.filter((el) => el.id !== selectedElementObj.id),
-                        }));
-                        setSelectedItem(null);
-                      }}
-                      className="rounded-lg bg-rose-50 dark:bg-rose-500/15 px-2.5 py-1 text-xs font-semibold text-rose-600"
-                    >
-                      Sil
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFloorPlan((prev) => ({
+                            ...prev,
+                            elements: prev.elements.map((el) =>
+                              el.id === selectedElementObj.id
+                                ? { ...el, height: Math.min(80, Number(el.height) + 3) }
+                                : el
+                            ),
+                          }))
+                        }
+                        className="h-7 w-7 rounded-lg border border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-[#1C1F29] font-bold text-xs"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -519,6 +725,7 @@ export default function TablesManager() {
             onSelectEditorItem={setSelectedItem}
             onMoveTable={handleMoveTable}
             onMoveElement={handleMoveElement}
+            onRequestAddTable={(coords) => openAdd(coords)}
           />
         </div>
       ) : loading ? (
@@ -639,6 +846,42 @@ export default function TablesManager() {
                     onChange={(e) => setForm((p) => ({ ...p, capacity: Number(e.target.value) }))}
                     className="input font-bold"
                   />
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {CAPACITY_PRESETS.map((cap) => (
+                      <button
+                        key={cap}
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, capacity: cap }))}
+                        className={`rounded-lg px-2 py-0.5 text-[11px] font-bold border ${
+                          Number(form.capacity) === cap
+                            ? "bg-emerald-600 text-white border-emerald-600"
+                            : "bg-slate-50 dark:bg-[#1C1F29] border-slate-200 dark:border-white/[0.1]"
+                        }`}
+                      >
+                        {cap} Kişi
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold mb-1.5">Kroki Masa Şekli</label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {SHAPE_OPTIONS.map((sh) => (
+                    <button
+                      key={sh.id}
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, shape: sh.id }))}
+                      className={`rounded-xl py-2 text-xs font-semibold border transition-all ${
+                        (form.shape || "rect") === sh.id
+                          ? "bg-indigo-600 text-white border-indigo-600"
+                          : "bg-slate-50 dark:bg-[#1C1F29] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/[0.1]"
+                      }`}
+                    >
+                      {sh.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
