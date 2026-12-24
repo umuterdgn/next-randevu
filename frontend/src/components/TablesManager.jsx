@@ -9,7 +9,7 @@ import {
   Save,
   X,
   Sparkles,
-  Map,
+  Map as MapIcon,
   List,
   RotateCw,
   Wand2,
@@ -301,7 +301,8 @@ export default function TablesManager() {
       setPendingCoords(null);
       setShowModal(false);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Masa kaydedilemedi. Lütfen tekrar deneyin.");
+      console.error("Masa kaydetme hatası:", err);
+      toast.error(err.response?.data?.message || err.message || "Masa kaydedilemedi. Lütfen tekrar deneyin.");
     } finally {
       setSaving(false);
     }
@@ -389,7 +390,7 @@ export default function TablesManager() {
                 : "text-slate-600 dark:text-slate-300"
             }`}
           >
-            <Map className="h-4 w-4" />
+            <MapIcon className="h-4 w-4" />
             <span>2D / 3D Kroki Düzenleyici</span>
           </button>
           <button
