@@ -13,12 +13,13 @@ export const sendEmail = async (options) => {
   });
 
   const message = {
-    from: `"Next Randevu" <${process.env.EMAIL_USER}>`,
+    from: `"Tam Vaktinde" <${process.env.EMAIL_USER}>`,
     to: options.email,
+    ...(options.replyTo ? { replyTo: options.replyTo } : {}),
     subject: options.subject,
     text: options.message,
     // HTML formatında mail atılmasına karşı garanti önlem:
-    html: options.html || options.message, 
+    html: options.html || options.message,
   };
 
   await transporter.sendMail(message);

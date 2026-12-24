@@ -1,9 +1,10 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Clock, Mail, MapPin, Phone, Send } from "lucide-react";
+import { Clock, Mail, MapPin, MessageCircle, Phone, Send } from "lucide-react";
 import PublicLayout from "../layouts/PublicLayout";
 import { useI18n } from "../context/I18nContext";
 import { useSEO } from "../hooks/useSEO";
+import api from "../api/client";
 
 export default function ContactPage() {
   const { t, lang } = useI18n();
@@ -34,19 +35,47 @@ export default function ContactPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await new Promise((r) => setTimeout(r, 400));
-      toast.success(t("contact_sent"));
-      setForm({ name: "", email: "", phone: "", sector: "", city: "", message: "" });
+      const { data } = await api.post("/support/contact", form);
+      if (data?.success) {
+        toast.success(data.message || t("contact_sent"));
+        setForm({ name: "", email: "", phone: "", sector: "", city: "", message: "" });
+      } else {
+        toast.error(data?.message || "Mesaj gönderilemedi, lütfen tekrar deneyin.");
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          "Mesaj gönderilirken bir hata oluştu. Lütfen tekrar deneyin veya WhatsApp üzerinden ulaşın."
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   const infoCards = [
-    { icon: Mail, title: "E-posta", value: "destek@tamvaktinde.com.tr" },
-    { icon: Phone, title: "Telefon & WhatsApp", value: "+90 (850) 300 00 00" },
-    { icon: MapPin, title: "Merkez Ofis", value: "İstanbul, Türkiye" },
-    { icon: Clock, title: "Destek Saatleri", value: "7/24 AI + 09:00 - 19:00 Canlı Ekip" },
+    {
+      icon: Mail,
+      title: "E-posta",
+      value: "nxaglobalinfo@gmail.com",
+      href: "mailto:nxaglobalinfo@gmail.com",
+    },
+    {
+      icon: Phone,
+      title: "Telefon & WhatsApp",
+      value: "0505 147 77 29",
+      href: "tel:+905051477729",
+      whatsappHref: "https://wa.me/905051477729",
+    },
+    {
+      icon: MapPin,
+      title: "Merkez Ofis",
+      value: "Hatay, İskenderun",
+    },
+    {
+      icon: Clock,
+      title: "Destek Saatleri",
+      value: "7/24 AI + 09:00 - 19:00 Canlı Ekip",
+    },
   ];
 
   return (
@@ -66,18 +95,40 @@ export default function ContactPage() {
             {infoCards.map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.title} className="card flex items-center gap-4 p-5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-                    <Icon className="h-5 w-5" />
+                <div key={item.title} className="card flex items-center justify-between gap-4 p-5">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        {item.title}
+                      </p>
+                      {item.href ? (
+                        <a
+                          href={item.href}
+                          className="mt-0.5 block truncate text-sm font-semibold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400 transition-colors"
+                        >
+                          {item.value}
+                        </a>
+                      ) : (
+                        <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
+                          {item.value}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      {item.title}
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
-                      {item.value}
-                    </p>
-                  </div>
+                  {item.whatsappHref && (
+                    <a
+                      href={item.whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300 transition-colors"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>WhatsApp</span>
+                    </a>
+                  )}
                 </div>
               );
             })}
@@ -123,7 +174,7 @@ export default function ContactPage() {
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     className="input"
-                    placeholder="+90 5xx xxx xx xx"
+                    placeholder="05XX XXX XX XX"
                   />
                 </div>
                 <div>
@@ -149,12 +200,13 @@ export default function ContactPage() {
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
                   className="input resize-none"
+                  placeholder="Mesajınızı veya talebinizi yazın..."
                 />
               </div>
 
               <button type="submit" disabled={submitting} className="btn-primary w-full gap-2 sm:w-auto px-7">
                 <Send className="h-4 w-4" />
-                <span>{t("contact_send")}</span>
+                <span>{submitting ? "Gönderiliyor..." : t("contact_send")}</span>
               </button>
             </form>
           </div>
