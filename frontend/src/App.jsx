@@ -6,6 +6,7 @@ import LandingPage from "./pages/LandingPage";
 import AboutPage from "./pages/AboutPage";
 import PricingPage from "./pages/PricingPage";
 import ContactPage from "./pages/ContactPage";
+import GuidePage from "./pages/GuidePage";
 import FaqPage from "./pages/FaqPage";
 import ContentListingPage from "./pages/ContentListingPage";
 import ArticleDetailPage from "./pages/ArticleDetailPage";
@@ -43,6 +44,8 @@ export default function App() {
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/iletisim" element={<ContactPage />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/kullanim-kilavuzu" element={<GuidePage />} />
+        <Route path="/guide" element={<GuidePage />} />
         <Route path="/sss" element={<FaqPage />} />
         <Route path="/faq" element={<FaqPage />} />
         <Route path="/haberler" element={<ContentListingPage type="news" />} />

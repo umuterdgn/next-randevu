@@ -369,15 +369,69 @@ router.post(
   })
 );
 
-// Tables / Zones Management (Restoran & Rezervasyon Masaları CRUD)
+// Tables / Zones & 2D/3D Floor Plan Management (Restoran & Rezervasyon Masaları CRUD)
 router.get(
   "/tables",
   asyncHandler(async (req, res) => {
-    const business = await Business.findOne({ business_id: req.business_id }).select("tables business_type").lean();
+    const business = await Business.findOne({ business_id: req.business_id })
+      .select("tables business_type floor_plan")
+      .lean();
     res.json({
       success: true,
       business_type: business?.business_type || "appointment",
       data: business?.tables || [],
+      floor_plan: business?.floor_plan || { theme: "wood", elements: [] },
+    });
+  })
+);
+
+router.put(
+  "/floor-plan",
+  asyncHandler(async (req, res) => {
+    const { theme = "wood", elements = [], tablePositions = [] } = req.body || {};
+    const business = await Business.findOne({ business_id: req.business_id });
+    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+
+    const validTheme = ["wood", "marble", "terrace", "dark"].includes(theme) ? theme : "wood";
+    const validTypes = new Set(["sea", "pool", "window", "bar", "door", "plant", "stage", "wall"]);
+
+    const cleanElements = (Array.isArray(elements) ? elements : [])
+      .filter((el) => el && validTypes.has(el.type))
+      .map((el) => ({
+        id: String(el.id || `el_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+        type: el.type,
+        label: String(el.label || "").trim().slice(0, 40),
+        x: Math.max(0, Math.min(100, Number(el.x) || 50)),
+        y: Math.max(0, Math.min(100, Number(el.y) || 50)),
+        width: Math.max(4, Math.min(100, Number(el.width) || 16)),
+        height: Math.max(4, Math.min(100, Number(el.height) || 10)),
+        rotation: Number(el.rotation) || 0,
+      }));
+
+    business.floor_plan = {
+      theme: validTheme,
+      elements: cleanElements,
+    };
+
+    if (Array.isArray(tablePositions)) {
+      const posMap = new Map(tablePositions.map((p) => [String(p._id || p.id), p]));
+      for (const tbl of business.tables) {
+        const upd = posMap.get(String(tbl._id));
+        if (upd) {
+          if (upd.x !== undefined && upd.x !== null) tbl.x = Math.max(4, Math.min(96, Number(upd.x)));
+          if (upd.y !== undefined && upd.y !== null) tbl.y = Math.max(4, Math.min(96, Number(upd.y)));
+          if (upd.shape && ["round", "rect", "booth", "vip"].includes(upd.shape)) tbl.shape = upd.shape;
+          if (upd.rotation !== undefined) tbl.rotation = Number(upd.rotation) || 0;
+        }
+      }
+    }
+
+    await business.save();
+    res.json({
+      success: true,
+      message: "Kroki ve masa dizilimi başarıyla kaydedildi!",
+      data: business.tables,
+      floor_plan: business.floor_plan,
     });
   })
 );

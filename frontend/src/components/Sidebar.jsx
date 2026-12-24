@@ -146,9 +146,9 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
         <div className="mb-6 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/logo.png"
+              src="/logo-symbol.png"
               alt="Tam Vaktinde"
-              className="h-9 w-9 shrink-0 rounded-xl object-cover border border-black/[0.06] dark:border-white/[0.1]"
+              className="h-10 w-10 shrink-0 rounded-xl object-cover border border-black/[0.06] dark:border-white/[0.1]"
             />
             <div className={`min-w-0 ${collapsed ? "md:hidden" : "block"}`}>
               <p className="text-sm font-bold text-slate-900 dark:text-white truncate">

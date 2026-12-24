@@ -20,9 +20,12 @@ import {
   Users,
   UtensilsCrossed,
   Waves,
+  Map,
+  List,
 } from "lucide-react";
 import api from "../api/client";
 import { useTheme } from "../context/ThemeContext";
+import FloorPlanCanvas from "../components/FloorPlanCanvas";
 
 const WEEKDAYS_TR = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const MONTHS_TR = [
@@ -58,6 +61,8 @@ const BookingPage = () => {
   const [guestCount, setGuestCount] = useState(2);
   const [zoneFilter, setZoneFilter] = useState("all");
   const [availableTables, setAvailableTables] = useState([]);
+  const [floorPlan, setFloorPlan] = useState({ theme: "wood", elements: [] });
+  const [tableDisplayMode, setTableDisplayMode] = useState("kroki"); // "kroki" | "list"
   const [tablesLoading, setTablesLoading] = useState(false);
   const [selectedTable, setSelectedTable] = useState(null);
   const [selectedDate, setSelectedDate] = useState("");
@@ -174,6 +179,9 @@ const BookingPage = () => {
       );
       if (res.data.success) {
         setAvailableTables(res.data.data || []);
+        if (res.data.floor_plan) {
+          setFloorPlan(res.data.floor_plan);
+        }
       } else {
         setAvailableTables([]);
       }
@@ -363,9 +371,9 @@ const BookingPage = () => {
             className="flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 dark:text-slate-200 dark:hover:text-indigo-400 transition-colors"
           >
             <img
-              src="/logo.png"
+              src="/logo-symbol.png"
               alt="Tam Vaktinde"
-              className="h-8 w-8 rounded-lg object-cover border border-black/[0.06] dark:border-white/[0.1]"
+              className="h-9 w-9 rounded-xl object-cover border border-black/[0.06] dark:border-white/[0.1]"
             />
             <span className="hidden sm:inline">Tam Vaktinde</span>
           </Link>
@@ -943,6 +951,34 @@ const BookingPage = () => {
                       <Waves className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                       Masa / Alan Seçin ({guestCount} Kişi • {selectedTime})
                     </h3>
+                    {availableTables.length > 0 && (
+                      <div className="inline-flex rounded-xl bg-slate-100 dark:bg-[#1C1F29] p-1">
+                        <button
+                          type="button"
+                          onClick={() => setTableDisplayMode("kroki")}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
+                            tableDisplayMode === "kroki"
+                              ? "bg-white dark:bg-[#252936] text-indigo-600 dark:text-indigo-400 shadow-sm"
+                              : "text-slate-600 dark:text-slate-400"
+                          }`}
+                        >
+                          <Map className="h-3.5 w-3.5" />
+                          <span>Kroki</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTableDisplayMode("list")}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
+                            tableDisplayMode === "list"
+                              ? "bg-white dark:bg-[#252936] text-indigo-600 dark:text-indigo-400 shadow-sm"
+                              : "text-slate-600 dark:text-slate-400"
+                          }`}
+                        >
+                          <List className="h-3.5 w-3.5" />
+                          <span>Liste</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {tablesLoading ? (
@@ -966,6 +1002,19 @@ const BookingPage = () => {
                         Devam Et →
                       </button>
                     </div>
+                  ) : tableDisplayMode === "kroki" ? (
+                    <FloorPlanCanvas
+                      tables={availableTables.filter((t) => zoneFilter === "all" || t.zone === zoneFilter)}
+                      floorPlan={floorPlan}
+                      mode="customer"
+                      defaultView="3d"
+                      selectedTableId={selectedTable?._id || null}
+                      accentColor={accentColor}
+                      onSelectTable={(table) => {
+                        setSelectedTable(table);
+                        setStep(3);
+                      }}
+                    />
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {availableTables

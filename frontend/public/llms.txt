@@ -4,6 +4,7 @@
 
 ## Core Public Pages
 - Home: https://www.tamvaktinde.com.tr/
+- Interactive User Guide & Screenshots: https://www.tamvaktinde.com.tr/kullanim-kilavuzu
 - Customer Portal / Find Appointment (Phone-only lookup): https://www.tamvaktinde.com.tr/randevu-sorgula
 - About Us: https://www.tamvaktinde.com.tr/hakkimizda
 - Pricing & Packages: https://www.tamvaktinde.com.tr/paketler

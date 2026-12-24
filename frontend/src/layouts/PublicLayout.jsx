@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  Calendar,
   Globe,
   Menu,
   Moon,
@@ -10,6 +9,12 @@ import {
   X,
   ArrowRight,
   ChevronDown,
+  BookOpen,
+  Search,
+  Sparkles,
+  Newspaper,
+  HelpCircle,
+  Info,
 } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useI18n } from "../context/I18nContext";
@@ -22,12 +27,54 @@ export default function PublicLayout({ children }) {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
 
-  const navLinks = [
-    { to: "/", label: t("nav_home") },
-    { to: "/randevu-sorgula", label: t("nav_lookup") },
-    { to: "/hakkimizda", label: t("nav_about") },
+  const primaryLinks = [
+    { to: "/kullanim-kilavuzu", label: "Kullanım Kılavuzu" },
     { to: "/paketler", label: t("nav_pricing") },
+    { to: "/randevu-sorgula", label: t("nav_lookup"), highlight: true },
+    { to: "/iletisim", label: t("nav_contact") },
+  ];
+
+  const resourceLinks = [
+    {
+      to: "/kullanim-kilavuzu",
+      label: "Kullanım Kılavuzu",
+      desc: "Gerçek ekran görüntüleriyle adım adım rehber",
+      icon: BookOpen,
+    },
+    {
+      to: "/hakkimizda",
+      label: t("nav_about"),
+      desc: "Tam Vaktinde vizyonu ve teknolojisi",
+      icon: Info,
+    },
+    {
+      to: "/haberler",
+      label: t("nav_news"),
+      desc: "Sektörden 100 güncel haber ve analiz",
+      icon: Newspaper,
+    },
+    {
+      to: "/blog",
+      label: t("nav_blog"),
+      desc: "İşletme büyütme ve dönüşüm rehberleri",
+      icon: Sparkles,
+    },
+    {
+      to: "/sss",
+      label: t("nav_faq"),
+      desc: "Kurulum, POS ve WhatsApp AI soruları",
+      icon: HelpCircle,
+    },
+  ];
+
+  const mobileNavLinks = [
+    { to: "/", label: t("nav_home") },
+    { to: "/kullanim-kilavuzu", label: "Kullanım Kılavuzu" },
+    { to: "/randevu-sorgula", label: t("nav_lookup") },
+    { to: "/paketler", label: t("nav_pricing") },
+    { to: "/hakkimizda", label: t("nav_about") },
     { to: "/haberler", label: t("nav_news") },
     { to: "/blog", label: t("nav_blog") },
     { to: "/sss", label: t("nav_faq") },
@@ -54,15 +101,15 @@ export default function PublicLayout({ children }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-[#0B0C10] dark:text-slate-100 transition-colors duration-200">
-      {/* Frosted iOS-inspired Sticky Navbar */}
+      {/* Polished, High-Conversion Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-black/[0.06] dark:border-white/[0.08] ios-glass pt-safe">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 gap-3">
           {/* Brand */}
           <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
             <img
-              src="/logo.png"
+              src="/logo-symbol.png"
               alt={t("brand")}
-              className="h-10 w-10 rounded-xl object-cover shadow-sm border border-black/[0.06] dark:border-white/[0.1] transition-transform group-hover:scale-105"
+              className="h-11 w-11 rounded-xl object-cover shadow-sm border border-black/[0.06] dark:border-white/[0.1] transition-transform group-hover:scale-105"
             />
             <div className="leading-tight">
               <span className="block text-[17px] font-bold tracking-tight text-slate-900 dark:text-white">
@@ -74,27 +121,69 @@ export default function PublicLayout({ children }) {
             </div>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
-            {navLinks.map((item) => {
+          {/* Desktop Navigation (Polished Pill Bar + Dropdown) */}
+          <nav className="hidden lg:flex items-center gap-1 rounded-2xl border border-black/[0.05] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03] px-1.5 py-1">
+            {primaryLinks.map((item) => {
               const active = isActive(item.to);
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-medium transition-all ${
                     active
-                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : item.highlight
+                        ? "text-indigo-700 dark:text-indigo-300 bg-indigo-50/80 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 font-semibold"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.07] dark:hover:text-white"
                   }`}
                 >
-                  {item.label}
+                  {item.highlight && <Search className="h-3.5 w-3.5" />}
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
+
+            {/* Resources / Keşfet Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setResourcesOpen((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.07] dark:hover:text-white transition-colors"
+              >
+                <span>Keşfet</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${resourcesOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              {resourcesOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setResourcesOpen(false)} />
+                  <div className="absolute left-0 top-full z-50 mt-2.5 w-72 overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#16181F] p-2 shadow-2xl animate-ios-zoom">
+                    {resourceLinks.map((r) => {
+                      const Icon = r.icon;
+                      return (
+                        <Link
+                          key={r.to}
+                          to={r.to}
+                          onClick={() => setResourcesOpen(false)}
+                          className="flex items-start gap-3 rounded-xl p-2.5 hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-colors"
+                        >
+                          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                            <Icon className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{r.label}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">{r.desc}</p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
           </nav>
 
-          {/* Controls: Language, Theme, Auth CTA */}
+          {/* Right Controls: Language, Theme, Login + Primary Demo CTA */}
           <div className="flex items-center gap-2">
             {/* Language Dropdown */}
             <div className="relative">
@@ -111,10 +200,7 @@ export default function PublicLayout({ children }) {
 
               {langMenuOpen && (
                 <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setLangMenuOpen(false)}
-                  />
+                  <div className="fixed inset-0 z-40" onClick={() => setLangMenuOpen(false)} />
                   <div className="absolute end-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-2xl border border-black/[0.08] bg-white p-1.5 shadow-xl dark:border-white/[0.1] dark:bg-[#181A22] animate-ios-zoom">
                     {languages.map((l) => (
                       <button
@@ -142,7 +228,7 @@ export default function PublicLayout({ children }) {
               )}
             </div>
 
-            {/* Theme Switcher (System / Light / Dark) */}
+            {/* Theme Switcher */}
             <button
               type="button"
               onClick={cycleTheme}
@@ -153,12 +239,21 @@ export default function PublicLayout({ children }) {
               <ThemeIcon className="h-4 w-4" />
             </button>
 
-            {/* Login / Panel Button */}
+            {/* Secondary Login + Primary Conversion CTA */}
+            {!user && (
+              <Link
+                to="/login"
+                className="ios-press hidden xl:inline-flex h-9 items-center rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.05] px-3.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.1]"
+              >
+                {t("nav_login")}
+              </Link>
+            )}
+
             <Link
-              to={user ? panelPath : "/login"}
-              className="ios-press hidden sm:inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              to={user ? panelPath : "/iletisim"}
+              className="ios-press hidden sm:inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#007AFF] to-indigo-600 px-4 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition-opacity"
             >
-              <span>{user ? t("nav_panel") : t("nav_login")}</span>
+              <span>{user ? t("nav_panel") : "Ücretsiz Demo"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
 
@@ -175,7 +270,7 @@ export default function PublicLayout({ children }) {
         </div>
       </header>
 
-      {/* iOS Bottom Sheet Mobile Navigation */}
+      {/* Mobile Navigation Bottom Sheet */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex items-end lg:hidden">
           <div
@@ -201,7 +296,7 @@ export default function PublicLayout({ children }) {
 
             <div className="px-4 pb-4 space-y-3">
               <div className="overflow-hidden rounded-[18px] bg-white dark:bg-[#1C1F29] divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-                {navLinks.map((item) => (
+                {mobileNavLinks.map((item) => (
                   <Link
                     key={item.to}
                     to={item.to}
@@ -218,7 +313,7 @@ export default function PublicLayout({ children }) {
                 ))}
               </div>
 
-              {/* Theme Segmented Control inside Mobile Sheet */}
+              {/* Theme Segmented Control */}
               <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-black/[0.07] dark:bg-white/[0.08] p-1">
                 {[
                   { id: "light", label: t("theme_light"), icon: Sun },
@@ -245,13 +340,22 @@ export default function PublicLayout({ children }) {
                 })}
               </div>
 
-              <Link
-                to={user ? panelPath : "/login"}
-                onClick={() => setMobileMenuOpen(false)}
-                className="btn-primary w-full"
-              >
-                {user ? t("nav_panel") : t("nav_login")}
-              </Link>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  to={user ? panelPath : "/login"}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="btn-secondary w-full"
+                >
+                  {user ? t("nav_panel") : t("nav_login")}
+                </Link>
+                <Link
+                  to="/iletisim"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="btn-primary w-full"
+                >
+                  Ücretsiz Demo
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -262,16 +366,16 @@ export default function PublicLayout({ children }) {
         {children}
       </main>
 
-      {/* Theme-Adaptive Footer (Airy in Light Mode, Deep Obsidian in Dark Mode) */}
+      {/* Theme-Adaptive Footer */}
       <footer className="border-t border-slate-200 bg-white text-slate-700 dark:border-white/[0.08] dark:bg-[#11131A] dark:text-slate-300">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="grid gap-10 md:grid-cols-4">
             <div className="md:col-span-1">
               <Link to="/" className="flex items-center gap-2.5 mb-3">
                 <img
-                  src="/logo.png"
+                  src="/logo-symbol.png"
                   alt={t("brand")}
-                  className="h-10 w-10 rounded-xl object-cover shadow-sm border border-black/[0.06] dark:border-white/[0.1]"
+                  className="h-11 w-11 rounded-xl object-cover shadow-sm border border-black/[0.06] dark:border-white/[0.1]"
                 />
                 <span className="text-lg font-bold text-slate-900 dark:text-white">
                   {t("brand")}
@@ -288,6 +392,7 @@ export default function PublicLayout({ children }) {
               </h3>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_home")}</Link></li>
+                <li><Link to="/kullanim-kilavuzu" className="hover:text-indigo-600 dark:hover:text-indigo-400">Kullanım Kılavuzu</Link></li>
                 <li><Link to="/randevu-sorgula" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_lookup")}</Link></li>
                 <li><Link to="/paketler" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_pricing")}</Link></li>
                 <li><Link to="/login" className="hover:text-indigo-600 dark:hover:text-indigo-400">{t("nav_login")}</Link></li>

@@ -143,22 +143,32 @@ router.get(
 
     const tables = (business.tables || [])
       .filter((t) => t.is_active !== false)
-      .map((t) => {
+      .map((t, index) => {
         const idStr = String(t._id);
         const isBooked = bookedIds.has(idStr);
         const tooSmall = Number(t.capacity || 2) < minGuests;
+        const defaultX = 18 + (index % 4) * 21;
+        const defaultY = 24 + Math.floor(index / 4) * 24;
         return {
           _id: idStr,
           name: t.name,
           capacity: t.capacity,
           zone: t.zone || "Normal / İç Mekan",
           features: t.features || [],
+          x: t.x ?? defaultX,
+          y: t.y ?? defaultY,
+          shape: t.shape || (t.capacity >= 6 ? "vip" : t.capacity >= 4 ? "rect" : "round"),
+          rotation: t.rotation || 0,
           available: !isBooked && !tooSmall,
           reason: isBooked ? "booked" : tooSmall ? "capacity" : "available",
         };
       });
 
-    res.json({ success: true, data: tables });
+    res.json({
+      success: true,
+      data: tables,
+      floor_plan: business.floor_plan || { theme: "wood", elements: [] },
+    });
   })
 );
 

@@ -236,9 +236,9 @@ const AppointmentTrackingPage = () => {
             className="flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 dark:text-slate-200 dark:hover:text-indigo-400 transition-colors"
           >
             <img
-              src="/logo.png"
+              src="/logo-symbol.png"
               alt="Tam Vaktinde"
-              className="h-8 w-8 rounded-lg object-cover border border-black/[0.06] dark:border-white/[0.1]"
+              className="h-9 w-9 rounded-xl object-cover border border-black/[0.06] dark:border-white/[0.1]"
             />
             <span className="hidden sm:inline">Tam Vaktinde</span>
           </Link>
