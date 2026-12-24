@@ -2,6 +2,8 @@ import { Router } from "express";
 import { Transaction } from "../models/Transaction.js";
 import { CashSession } from "../models/CashSession.js";
 import { Product } from "../models/Product.js";
+import { Appointment } from "../models/Appointment.js";
+import { Customer } from "../models/Customer.js";
 import { Cari } from "../models/Cari.js";
 import { Supplier } from "../models/Supplier.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
@@ -15,6 +17,8 @@ const PAYMENT_METHOD_MAP = {
   Nakit: "Nakit",
   "Kredi Kartı": "Kredi Kartı",
   "IBAN/EFT": "IBAN/EFT",
+  Parçalı: "Parçalı",
+  Veresiye: "Veresiye",
 };
 
 const normalizePaymentMethod = (method) => PAYMENT_METHOD_MAP[method] || "Nakit";
@@ -46,15 +50,24 @@ const computeSessionStats = async (businessId, session) => {
 
   for (const t of txns) {
     const amt = Number(t.amount) || 0;
-    const method = t.payment_method || "Nakit";
     if (t.type === "income") {
       total_income += amt;
-      if (method === "Nakit") total_cash_in += amt;
-      else if (method === "Kredi Kartı") total_card_in += amt;
-      else if (method === "IBAN/EFT") total_transfer_in += amt;
+      if (Array.isArray(t.payments) && t.payments.length > 0) {
+        for (const p of t.payments) {
+          const pAmt = Number(p.amount) || 0;
+          if (p.method === "Nakit") total_cash_in += pAmt;
+          else if (p.method === "Kredi Kartı") total_card_in += pAmt;
+          else if (p.method === "IBAN/EFT") total_transfer_in += pAmt;
+        }
+      } else {
+        const method = t.payment_method || "Nakit";
+        if (method === "Nakit") total_cash_in += amt;
+        else if (method === "Kredi Kartı") total_card_in += amt;
+        else if (method === "IBAN/EFT") total_transfer_in += amt;
+      }
     } else if (t.type === "expense") {
       total_expense += amt;
-      if (method === "Nakit") total_cash_out += amt;
+      if ((t.payment_method || "Nakit") === "Nakit") total_cash_out += amt;
     }
   }
 
@@ -158,15 +171,19 @@ router.post("/finance", asyncHandler(async (req, res) => {
   res.status(201).json(transaction);
 }));
 
-// POS / Hızlı Kasa Satış Checkout
+// POS / Hızlı Kasa Satış Checkout (Parçalı Ödeme, KDV, Veresiye/Cari, Randevu Kapatma, Kâr Hesabı)
 router.post("/finance/pos-checkout", asyncHandler(async (req, res) => {
   const {
     items = [],
     discount = 0,
+    tip_amount = 0,
     payment_method = "Nakit",
+    payments = [],
     staff_id = null,
     customer_id = null,
     customer_name = "",
+    customer_phone = "",
+    appointment_id = null,
     note = "",
   } = req.body;
 
@@ -174,39 +191,139 @@ router.post("/finance/pos-checkout", asyncHandler(async (req, res) => {
     return res.status(400).json({ message: "Sepette en az bir kalem bulunmalıdır" });
   }
 
-  const normalizedItems = items.map((item) => {
+  let subtotalGross = 0;
+  let subtotalExVat = 0;
+  let vatTotal = 0;
+  let costTotal = 0;
+
+  const normalizedItems = [];
+  for (const item of items) {
     const qty = Math.max(1, Number(item.quantity) || 1);
     const unitPrice = Math.max(0, Number(item.unit_price) || 0);
-    return {
+    const vatRate = Math.max(0, Number(item.vat_rate ?? 20) || 0);
+    const vatIncluded = item.vat_included !== false;
+    let purchasePrice = Math.max(0, Number(item.purchase_price) || 0);
+
+    // Deduct stock & fetch true purchase_price for products
+    if (item.item_type === "product" && item.item_id) {
+      try {
+        const prod = await Product.findOne({ _id: item.item_id, business_id: req.business_id });
+        if (prod) {
+          if (purchasePrice === 0 && prod.purchase_price > 0) {
+            purchasePrice = prod.purchase_price;
+          }
+          if (typeof prod.stock === "number") {
+            prod.stock = Math.max(0, prod.stock - qty);
+            await prod.save();
+          }
+        }
+      } catch {
+        // continue checkout
+      }
+    }
+
+    const lineRaw = qty * unitPrice;
+    const lineGross = vatIncluded ? lineRaw : lineRaw * (1 + vatRate / 100);
+    const lineExVat = vatIncluded ? lineGross / (1 + vatRate / 100) : lineRaw;
+    const lineVat = lineGross - lineExVat;
+
+    subtotalGross += lineGross;
+    subtotalExVat += lineExVat;
+    vatTotal += lineVat;
+    costTotal += purchasePrice * qty;
+
+    normalizedItems.push({
       name: String(item.name || "Kalem").trim(),
       quantity: qty,
-      unit_price: unitPrice,
-      total: qty * unitPrice,
+      unit_price: Number(unitPrice.toFixed(2)),
+      purchase_price: Number(purchasePrice.toFixed(2)),
+      vat_rate: vatRate,
+      vat_included: vatIncluded,
+      vat_amount: Number(lineVat.toFixed(2)),
+      total: Number(lineGross.toFixed(2)),
       item_type: ["service", "product", "custom"].includes(item.item_type) ? item.item_type : "custom",
       item_id: item.item_id ? String(item.item_id) : "",
-    };
-  });
+    });
+  }
 
-  const subtotal = normalizedItems.reduce((sum, i) => sum + i.total, 0);
-  const numericDiscount = Math.max(0, Math.min(subtotal, Number(discount) || 0));
-  const finalTotal = Math.max(0, subtotal - numericDiscount);
+  const numericDiscount = Math.max(0, Math.min(subtotalGross, Number(discount) || 0));
+  const numericTip = Math.max(0, Number(tip_amount) || 0);
+  const finalTotal = Number(Math.max(0, subtotalGross - numericDiscount + numericTip).toFixed(2));
 
   if (finalTotal <= 0) {
     return res.status(400).json({ message: "Toplam satış tutarı 0'dan büyük olmalıdır" });
   }
 
-  // Deduct stock for product items
-  for (const item of normalizedItems) {
-    if (item.item_type === "product" && item.item_id) {
-      try {
-        const prod = await Product.findOne({ _id: item.item_id, business_id: req.business_id });
-        if (prod && typeof prod.stock === "number") {
-          prod.stock = Math.max(0, prod.stock - item.quantity);
-          await prod.save();
+  // Scale VAT proportionally if discount applied
+  const discountRatio = subtotalGross > 0 ? Math.max(0, (subtotalGross - numericDiscount) / subtotalGross) : 1;
+  const adjustedVat = Number((vatTotal * discountRatio).toFixed(2));
+  const adjustedExVat = Number((subtotalExVat * discountRatio).toFixed(2));
+  const profitTotal = Number((adjustedExVat - costTotal).toFixed(2));
+
+  // Normalize payments (single or split)
+  let normalizedPayments = [];
+  if (Array.isArray(payments) && payments.length > 0) {
+    normalizedPayments = payments
+      .map((p) => ({
+        method: normalizePaymentMethod(p.method),
+        amount: Number((Number(p.amount) || 0).toFixed(2)),
+      }))
+      .filter((p) => p.amount > 0);
+  }
+  if (normalizedPayments.length === 0) {
+    normalizedPayments = [{ method: normalizePaymentMethod(payment_method), amount: finalTotal }];
+  }
+
+  const primaryMethod =
+    normalizedPayments.length > 1 ? "Parçalı" : normalizedPayments[0].method;
+
+  // Handle Veresiye (on-account) portion -> add to Customer Cari debt automatically
+  const veresiyeAmount = normalizedPayments
+    .filter((p) => p.method === "Veresiye")
+    .reduce((sum, p) => sum + p.amount, 0);
+
+  if (veresiyeAmount > 0 && customer_id) {
+    let cari = await Cari.findOne({
+      business_id: req.business_id,
+      entity_type: "customer",
+      entity_id: customer_id,
+    });
+    if (!cari) {
+      cari = await Cari.create({
+        business_id: req.business_id,
+        entity_type: "customer",
+        entity_id: customer_id,
+        total_debt: 0,
+        total_paid: 0,
+        total_balance: 0,
+        transactions: [],
+      });
+    }
+    cari.total_debt += veresiyeAmount;
+    cari.total_balance = cari.total_debt - cari.total_paid;
+    cari.transactions.push({
+      date: new Date(),
+      amount: veresiyeAmount,
+      type: "debt",
+      description: `Kasa Veresiye: ${normalizedItems.map((i) => i.name).join(", ")}`,
+      remaining_amount: veresiyeAmount,
+    });
+    await cari.save();
+  }
+
+  // If linked to an appointment, mark appointment completed & increment loyalty
+  if (appointment_id) {
+    try {
+      const apt = await Appointment.findOne({ _id: appointment_id, business_id: req.business_id });
+      if (apt && apt.status !== "completed") {
+        apt.status = "completed";
+        await apt.save();
+        if (apt.customer_id) {
+          await Customer.findByIdAndUpdate(apt.customer_id, { $inc: { loyalty_points: 1 } });
         }
-      } catch {
-        // Ignore stock update failure so checkout still completes
       }
+    } catch {
+      // ignore if appointment not found
     }
   }
 
@@ -226,17 +343,32 @@ router.post("/finance/pos-checkout", asyncHandler(async (req, res) => {
     status: "open",
   }).sort({ opened_at: -1 });
 
+  const paidNowTotal = Number(
+    normalizedPayments
+      .filter((p) => p.method !== "Veresiye")
+      .reduce((sum, p) => sum + p.amount, 0)
+      .toFixed(2)
+  );
+
   const transaction = await Transaction.create({
     business_id: req.business_id,
     type: "income",
-    amount: finalTotal,
+    amount: paidNowTotal > 0 ? paidNowTotal : finalTotal,
     description,
     category,
-    payment_method: normalizePaymentMethod(payment_method),
+    payment_method: primaryMethod,
+    payments: normalizedPayments,
     staff_id: staff_id || null,
     customer_id: customer_id || null,
     customer_name: customer_name || "",
+    customer_phone: customer_phone || "",
+    appointment_id: appointment_id || null,
     discount: numericDiscount,
+    tip_amount: numericTip,
+    subtotal_ex_vat: adjustedExVat,
+    vat_total: adjustedVat,
+    cost_total: Number(costTotal.toFixed(2)),
+    profit_total: profitTotal,
     items: normalizedItems,
     receipt_no: generateReceiptNo(),
     session_id: openSession ? openSession._id : null,

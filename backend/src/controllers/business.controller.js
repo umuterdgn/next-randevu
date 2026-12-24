@@ -1015,6 +1015,14 @@ export const sendCampaignMessageController = async (req, res) => {
   }
 };
 
+// Helper to compute customer-facing VAT-included price for POS compatibility
+const computeFinalSalePrice = (salePrice, vatIncluded, vatRate) => {
+  const sp = Math.max(0, Number(salePrice) || 0);
+  const vr = Math.max(0, Number(vatRate) || 0);
+  if (vatIncluded) return Number(sp.toFixed(2));
+  return Number((sp * (1 + vr / 100)).toFixed(2));
+};
+
 // Product CRUD Controllers
 export const listProducts = async (req, res) => {
   try {
@@ -1027,8 +1035,43 @@ export const listProducts = async (req, res) => {
 
 export const addProduct = async (req, res) => {
   try {
-    const { name, stock, unit } = req.body;
-    const newProduct = await Product.create({ business_id: req.business_id, name, stock, unit });
+    const {
+      name,
+      sku = "",
+      barcode = "",
+      category = "Genel",
+      product_type = "retail",
+      stock = 0,
+      min_stock = 5,
+      unit = "adet",
+      purchase_price = 0,
+      sale_price = 0,
+      vat_included = true,
+      vat_rate = 20,
+      supplier_name = "",
+      notes = "",
+    } = req.body;
+
+    const finalPrice = computeFinalSalePrice(sale_price, vat_included, vat_rate);
+
+    const newProduct = await Product.create({
+      business_id: req.business_id,
+      name,
+      sku,
+      barcode,
+      category,
+      product_type: ["retail", "consumable"].includes(product_type) ? product_type : "retail",
+      stock: Math.max(0, Number(stock) || 0),
+      min_stock: Math.max(0, Number(min_stock) || 0),
+      unit,
+      purchase_price: Math.max(0, Number(purchase_price) || 0),
+      sale_price: Math.max(0, Number(sale_price) || 0),
+      price: finalPrice,
+      vat_included: Boolean(vat_included),
+      vat_rate: Math.max(0, Math.min(100, Number(vat_rate) || 0)),
+      supplier_name,
+      notes,
+    });
     res.status(201).json({ success: true, data: newProduct });
   } catch (error) {
     res.status(400).json({ success: false, message: "Ürün eklenemedi." });
@@ -1037,10 +1080,49 @@ export const addProduct = async (req, res) => {
 
 export const updateProduct = async (req, res) => {
   try {
-    const { name, stock, unit } = req.body;
+    const existing = await Product.findOne({ _id: req.params.id, business_id: req.business_id });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: "Ürün bulunamadı." });
+    }
+
+    const {
+      name = existing.name,
+      sku = existing.sku,
+      barcode = existing.barcode,
+      category = existing.category,
+      product_type = existing.product_type,
+      stock = existing.stock,
+      min_stock = existing.min_stock,
+      unit = existing.unit,
+      purchase_price = existing.purchase_price,
+      sale_price = existing.sale_price,
+      vat_included = existing.vat_included,
+      vat_rate = existing.vat_rate,
+      supplier_name = existing.supplier_name,
+      notes = existing.notes,
+    } = req.body;
+
+    const finalPrice = computeFinalSalePrice(sale_price, vat_included, vat_rate);
+
     const product = await Product.findOneAndUpdate(
       { _id: req.params.id, business_id: req.business_id },
-      { name, stock, unit },
+      {
+        name,
+        sku,
+        barcode,
+        category,
+        product_type: ["retail", "consumable"].includes(product_type) ? product_type : "retail",
+        stock: Math.max(0, Number(stock) || 0),
+        min_stock: Math.max(0, Number(min_stock) || 0),
+        unit,
+        purchase_price: Math.max(0, Number(purchase_price) || 0),
+        sale_price: Math.max(0, Number(sale_price) || 0),
+        price: finalPrice,
+        vat_included: Boolean(vat_included),
+        vat_rate: Math.max(0, Math.min(100, Number(vat_rate) || 0)),
+        supplier_name,
+        notes,
+      },
       { new: true }
     );
     res.json({ success: true, data: product });
