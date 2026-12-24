@@ -67,6 +67,7 @@ export default function TablesManager() {
   const [viewTab, setViewTab] = useState("floorplan"); // "floorplan" | "list"
   const [selectedItem, setSelectedItem] = useState(null);
   const [savingPlan, setSavingPlan] = useState(false);
+  const [hasUnsavedPlan, setHasUnsavedPlan] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -114,6 +115,7 @@ export default function TablesManager() {
     };
     setFloorPlan((prev) => ({ ...prev, elements: [...prev.elements, newEl] }));
     setSelectedItem({ kind: "element", id: newEl.id });
+    setHasUnsavedPlan(true);
   };
 
   const handleApplyCoastalPreset = () => {
@@ -128,11 +130,13 @@ export default function TablesManager() {
         { id: "preset_p2", type: "plant", label: "Bitki", x: 92, y: 24, width: 8, height: 10, rotation: 0 },
       ],
     });
+    setHasUnsavedPlan(true);
     toast.success("Sahil Restoranı şablonu uygulandı! Kaydetmeyi unutmayın.");
   };
 
   const handleMoveTable = (id, x, y) => {
     setTables((prev) => prev.map((t) => (String(t._id) === String(id) ? { ...t, x, y } : t)));
+    setHasUnsavedPlan(true);
   };
 
   const handleMoveElement = (id, x, y) => {
@@ -140,6 +144,7 @@ export default function TablesManager() {
       ...prev,
       elements: prev.elements.map((el) => (el.id === id ? { ...el, x, y } : el)),
     }));
+    setHasUnsavedPlan(true);
   };
 
   const handleSaveFloorPlan = async () => {
@@ -154,11 +159,12 @@ export default function TablesManager() {
           y: t.y,
           shape: t.shape || "round",
           rotation: t.rotation || 0,
-          capacity: Number(t.capacity) || 2,
+          capacity: Math.max(1, Number(t.capacity) || 2),
           name: t.name,
           zone: t.zone,
         })),
       });
+      setHasUnsavedPlan(false);
       toast.success("2D/3D Kroki ve masa dizilimi kaydedildi!");
     } catch (err) {
       toast.error(err.response?.data?.message || "Kroki kaydedilemedi.");
@@ -181,12 +187,19 @@ export default function TablesManager() {
     loadTables();
   }, []);
 
+  const getNextTableName = () => {
+    const existingNames = new Set(tables.map((t) => String(t.name || "").trim().toLowerCase()));
+    let num = tables.length + 1;
+    while (existingNames.has(`masa ${num}`)) num += 1;
+    return `Masa ${num}`;
+  };
+
   const openAdd = (coords = null) => {
     setEditing(null);
     setPendingCoords(coords && typeof coords.x === "number" ? coords : null);
     setForm({
       ...EMPTY_TABLE,
-      name: `Masa ${tables.length + 1}`,
+      name: getNextTableName(),
     });
     setShowModal(true);
   };
@@ -216,39 +229,62 @@ export default function TablesManager() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const cleanName = String(form.name || "").trim();
+    if (!cleanName) {
+      toast.error("Lütfen masa adını girin.");
+      return;
+    }
+    const cleanCapacity = Math.max(1, Math.min(50, Number(form.capacity) || 2));
+
     try {
       setSaving(true);
-      // Mevcut masaların kaydedilmemiş yerel pozisyonlarını koru
-      const localPosMap = new Map(
-        tables.map((t) => [String(t._id), { x: t.x, y: t.y, shape: t.shape, rotation: t.rotation }])
+      const localMap = new Map(
+        tables.map((t) => [
+          String(t._id),
+          { x: t.x, y: t.y, shape: t.shape, rotation: t.rotation, capacity: t.capacity },
+        ])
       );
 
       if (editing) {
-        const { data } = await api.put(`/business/tables/${editing._id}`, form);
+        const localEd = localMap.get(String(editing._id));
+        const { data } = await api.put(`/business/tables/${editing._id}`, {
+          ...form,
+          name: cleanName,
+          capacity: cleanCapacity,
+          x: localEd?.x ?? editing.x,
+          y: localEd?.y ?? editing.y,
+          rotation: localEd?.rotation ?? editing.rotation ?? 0,
+        });
         const list = Array.isArray(data?.data) ? data.data : [];
         setTables(
           list.map((t, i) => {
-            const prev = localPosMap.get(String(t._id));
+            const isEdited = String(t._id) === String(editing._id);
+            const prev = localMap.get(String(t._id));
             return {
               ...t,
-              x: t.x ?? prev?.x ?? 18 + (i % 4) * 21,
-              y: t.y ?? prev?.y ?? 28 + Math.floor(i / 4) * 24,
-              shape: String(t._id) === String(editing._id) ? form.shape : (t.shape || prev?.shape || "round"),
-              rotation: t.rotation ?? prev?.rotation ?? 0,
+              capacity: isEdited ? cleanCapacity : (prev?.capacity ?? t.capacity),
+              x: isEdited ? (localEd?.x ?? t.x) : (prev?.x ?? t.x ?? 18 + (i % 4) * 21),
+              y: isEdited ? (localEd?.y ?? t.y) : (prev?.y ?? t.y ?? 28 + Math.floor(i / 4) * 24),
+              shape: isEdited ? form.shape : (prev?.shape ?? t.shape ?? "round"),
+              rotation: prev?.rotation ?? t.rotation ?? 0,
             };
           })
         );
         toast.success("Masa güncellendi!");
       } else {
-        const payload = pendingCoords
-          ? { ...form, x: pendingCoords.x, y: pendingCoords.y }
-          : form;
+        const payload = {
+          ...form,
+          name: cleanName,
+          capacity: cleanCapacity,
+          ...(pendingCoords ? { x: pendingCoords.x, y: pendingCoords.y } : {}),
+        };
         const { data } = await api.post("/business/tables", payload);
         const list = Array.isArray(data?.data) ? data.data : [];
         const normalized = list.map((t, i) => {
-          const prev = localPosMap.get(String(t._id));
+          const prev = localMap.get(String(t._id));
           return {
             ...t,
+            capacity: prev?.capacity ?? t.capacity,
             x: prev?.x ?? t.x ?? 18 + (i % 4) * 21,
             y: prev?.y ?? t.y ?? 28 + Math.floor(i / 4) * 24,
             shape: prev?.shape ?? t.shape ?? (t.capacity >= 6 ? "vip" : t.capacity >= 4 ? "rect" : "round"),
@@ -256,16 +292,16 @@ export default function TablesManager() {
           };
         });
         setTables(normalized);
-        const newest = normalized[normalized.length - 1];
+        const newest = data?.created || normalized[normalized.length - 1];
         if (newest?._id) {
           setSelectedItem({ kind: "table", id: String(newest._id) });
         }
-        toast.success("Masa krokiye eklendi!");
+        toast.success(`"${cleanName}" krokiye eklendi!`);
       }
       setPendingCoords(null);
       setShowModal(false);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Kaydedilemedi.");
+      toast.error(err.response?.data?.message || "Masa kaydedilemedi. Lütfen tekrar deneyin.");
     } finally {
       setSaving(false);
     }
@@ -274,8 +310,27 @@ export default function TablesManager() {
   const handleDelete = async (t) => {
     if (!window.confirm(`"${t.name}" masasını silmek istediğinize emin misiniz?`)) return;
     try {
+      const localMap = new Map(
+        tables.map((item) => [
+          String(item._id),
+          { x: item.x, y: item.y, shape: item.shape, rotation: item.rotation, capacity: item.capacity },
+        ])
+      );
       const { data } = await api.delete(`/business/tables/${t._id}`);
-      setTables(data?.data || []);
+      const list = Array.isArray(data?.data) ? data.data : [];
+      setTables(
+        list.map((item, i) => {
+          const prev = localMap.get(String(item._id));
+          return {
+            ...item,
+            capacity: prev?.capacity ?? item.capacity,
+            x: prev?.x ?? item.x ?? 18 + (i % 4) * 21,
+            y: prev?.y ?? item.y ?? 28 + Math.floor(i / 4) * 24,
+            shape: prev?.shape ?? item.shape ?? "round",
+            rotation: prev?.rotation ?? item.rotation ?? 0,
+          };
+        })
+      );
       toast.success("Masa silindi.");
     } catch {
       toast.error("Silinemedi.");
@@ -298,7 +353,7 @@ export default function TablesManager() {
             Masalarınızın kapasitesini, konumunu (Deniz Manzaralı, Teras, İç Mekan, VIP) ve özelliklerini tanımlayın; müşteriler rezervasyon yaparken doğrudan masa seçebilsin.
           </p>
         </div>
-        <button type="button" onClick={openAdd} className="btn-primary gap-2 shrink-0">
+        <button type="button" onClick={() => openAdd(null)} className="btn-primary gap-2 shrink-0">
           <Plus className="h-4 w-4" />
           <span>Yeni Masa / Alan Ekle</span>
         </button>
@@ -365,10 +420,18 @@ export default function TablesManager() {
               type="button"
               onClick={handleSaveFloorPlan}
               disabled={savingPlan}
-              className="btn-success text-xs py-2 px-4 min-h-9 gap-1.5"
+              className={`btn-success text-xs py-2 px-4 min-h-9 gap-1.5 ${
+                hasUnsavedPlan ? "ring-2 ring-amber-400 animate-pulse" : ""
+              }`}
             >
               <Save className="h-3.5 w-3.5" />
-              <span>{savingPlan ? "Kaydediliyor..." : "Krokiyi Kaydet"}</span>
+              <span>
+                {savingPlan
+                  ? "Kaydediliyor..."
+                  : hasUnsavedPlan
+                    ? "Değişiklikleri Kaydet *"
+                    : "Krokiyi Kaydet"}
+              </span>
             </button>
           </div>
         )}
@@ -387,7 +450,10 @@ export default function TablesManager() {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setFloorPlan((p) => ({ ...p, theme: key }))}
+                    onClick={() => {
+                      setFloorPlan((p) => ({ ...p, theme: key }));
+                      setHasUnsavedPlan(true);
+                    }}
                     className={`rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
                       floorPlan.theme === key
                         ? "bg-indigo-600 text-white border-indigo-600"
@@ -443,15 +509,16 @@ export default function TablesManager() {
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
                           setTables((prev) =>
                             prev.map((t) =>
                               String(t._id) === String(selectedTableObj._id)
                                 ? { ...t, rotation: ((t.rotation || 0) + 45) % 360 }
                                 : t
                             )
-                          )
-                        }
+                          );
+                          setHasUnsavedPlan(true);
+                        }}
                         className="btn-soft py-1 px-2.5 min-h-8 text-xs gap-1"
                       >
                         <RotateCw className="h-3.5 w-3.5" /> Döndür
@@ -479,15 +546,16 @@ export default function TablesManager() {
                         <button
                           key={cap}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setTables((prev) =>
                               prev.map((t) =>
                                 String(t._id) === String(selectedTableObj._id)
                                   ? { ...t, capacity: cap }
                                   : t
                               )
-                            )
-                          }
+                            );
+                            setHasUnsavedPlan(true);
+                          }}
                           className={`rounded-lg px-2.5 py-1 text-xs font-bold border transition-all ${
                             Number(selectedTableObj.capacity) === cap
                               ? "bg-emerald-600 text-white border-emerald-600"
@@ -503,11 +571,21 @@ export default function TablesManager() {
                         max="50"
                         value={selectedTableObj.capacity}
                         onChange={(e) => {
-                          const val = Math.max(1, Math.min(50, Number(e.target.value) || 1));
+                          const raw = e.target.value;
                           setTables((prev) =>
                             prev.map((t) =>
                               String(t._id) === String(selectedTableObj._id)
-                                ? { ...t, capacity: val }
+                                ? { ...t, capacity: raw === "" ? "" : Math.min(50, Math.max(1, Number(raw) || 1)) }
+                                : t
+                            )
+                          );
+                          setHasUnsavedPlan(true);
+                        }}
+                        onBlur={() => {
+                          setTables((prev) =>
+                            prev.map((t) =>
+                              String(t._id) === String(selectedTableObj._id)
+                                ? { ...t, capacity: Math.max(1, Number(t.capacity) || 2) }
                                 : t
                             )
                           );
@@ -526,15 +604,16 @@ export default function TablesManager() {
                         <button
                           key={sh.id}
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
                             setTables((prev) =>
                               prev.map((t) =>
                                 String(t._id) === String(selectedTableObj._id)
                                   ? { ...t, shape: sh.id }
                                   : t
                               )
-                            )
-                          }
+                            );
+                            setHasUnsavedPlan(true);
+                          }}
                           className={`rounded-lg px-2.5 py-1 text-xs font-semibold border ${
                             (selectedTableObj.shape || "round") === sh.id
                               ? "bg-indigo-600 text-white border-indigo-600"
@@ -736,7 +815,7 @@ export default function TablesManager() {
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
             Henüz masa veya alan tanımlamadınız.
           </p>
-          <button type="button" onClick={openAdd} className="btn-primary text-sm">
+          <button type="button" onClick={() => openAdd(null)} className="btn-primary text-sm">
             İlk Masayı Ekle
           </button>
         </div>
@@ -824,11 +903,17 @@ export default function TablesManager() {
             </div>
 
             <form onSubmit={handleSave} className="space-y-4">
+              {pendingCoords && (
+                <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  📍 Krokide seçilen konuma yerleştirilecek (X: %{pendingCoords.x}, Y: %{pendingCoords.y})
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">Masa / Alan Adı *</label>
                   <input
                     required
+                    autoFocus
                     value={form.name}
                     onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                     className="input"
@@ -843,7 +928,13 @@ export default function TablesManager() {
                     max="50"
                     required
                     value={form.capacity}
-                    onChange={(e) => setForm((p) => ({ ...p, capacity: Number(e.target.value) }))}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setForm((p) => ({ ...p, capacity: raw === "" ? "" : Math.min(50, Number(raw)) }));
+                    }}
+                    onBlur={() =>
+                      setForm((p) => ({ ...p, capacity: Math.max(1, Number(p.capacity) || 2) }))
+                    }
                     className="input font-bold"
                   />
                   <div className="flex flex-wrap gap-1 mt-1.5">

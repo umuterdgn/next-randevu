@@ -226,13 +226,13 @@ export default function FloorPlanCanvas({
 
   const handleBoardClick = (e) => {
     if (mode !== "editor") return;
-    if (e.target !== e.currentTarget) return;
     if (placeMode && onRequestAddTable) {
       const pos = getBoardPercent(e.clientX, e.clientY) || { x: 50, y: 50 };
       setPlaceMode(false);
       onRequestAddTable(pos);
       return;
     }
+    if (e.target !== e.currentTarget) return;
     onSelectEditorItem?.(null);
   };
 
@@ -244,7 +244,10 @@ export default function FloorPlanCanvas({
           <div className="inline-flex rounded-xl bg-slate-100 dark:bg-[#1C1F29] p-1">
             <button
               type="button"
-              onClick={() => setViewMode("3d")}
+              onClick={() => {
+                setViewMode("3d");
+                setPlaceMode(false);
+              }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
                 is3D
                   ? "bg-indigo-600 text-white shadow-sm"
@@ -269,31 +272,33 @@ export default function FloorPlanCanvas({
           </div>
 
           {mode === "editor" && onRequestAddTable && (
-            <button
-              type="button"
-              onClick={() => {
-                if (is3D) {
-                  // 3D modda doğrudan yeni masa ekle ve detay formunu aç
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlaceMode(false);
                   onRequestAddTable(null);
-                } else {
-                  setPlaceMode((p) => !p);
-                }
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all ${
-                placeMode
-                  ? "bg-emerald-600 text-white border-emerald-600 shadow-sm animate-pulse"
-                  : "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
-              }`}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>
-                {placeMode
-                  ? "Krokide Masa Konumuna Tıklayın (İptal)"
-                  : is3D
-                    ? "3D Krokiye Masa Ekle"
-                    : "Krokiye Tıkla & Masa Ekle"}
-              </span>
-            </button>
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Masa Ekle</span>
+              </button>
+
+              {!is3D && (
+                <button
+                  type="button"
+                  onClick={() => setPlaceMode((p) => !p)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all ${
+                    placeMode
+                      ? "bg-amber-500 text-white border-amber-500 shadow-sm animate-pulse"
+                      : "bg-slate-50 dark:bg-[#1C1F29] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.12] hover:border-indigo-400"
+                  }`}
+                >
+                  <span>{placeMode ? "📍 Krokide Noktaya Tıkla (İptal)" : "📍 Nokta Seçerek Ekle"}</span>
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -346,6 +351,11 @@ export default function FloorPlanCanvas({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
       >
+        {placeMode && !is3D && (
+          <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-50 rounded-full bg-amber-500 text-white px-4 py-1.5 text-xs font-bold shadow-lg">
+            📍 Masa yerleştirmek istediğiniz noktaya tıklayın
+          </div>
+        )}
         <div className="w-full h-full flex items-center justify-center p-4 sm:p-6">
           <div
             ref={boardRef}
@@ -373,8 +383,12 @@ export default function FloorPlanCanvas({
               return (
                 <div
                   key={el.id}
-                  onPointerDown={(e) => handlePointerDownItem(e, "element", el.id)}
+                  onPointerDown={(e) => {
+                    if (placeMode) return;
+                    handlePointerDownItem(e, "element", el.id);
+                  }}
                   onClick={(e) => {
+                    if (placeMode) return; // allow click to bubble to board for placing table
                     e.stopPropagation();
                     if (mode === "editor") {
                       onSelectEditorItem?.({ kind: "element", id: el.id });
@@ -394,9 +408,11 @@ export default function FloorPlanCanvas({
                     vis.className
                   } ${
                     mode === "editor"
-                      ? is3D
-                        ? "cursor-pointer"
-                        : "cursor-grab active:cursor-grabbing"
+                      ? placeMode
+                        ? "cursor-crosshair"
+                        : is3D
+                          ? "cursor-pointer"
+                          : "cursor-grab active:cursor-grabbing touch-none"
                       : "pointer-events-none"
                   } ${isSelected ? "ring-4 ring-amber-400 z-30" : "z-10"}`}
                 >
@@ -481,7 +497,7 @@ export default function FloorPlanCanvas({
                     mode === "editor"
                       ? is3D
                         ? "cursor-pointer"
-                        : "cursor-grab active:cursor-grabbing"
+                        : "cursor-grab active:cursor-grabbing touch-none"
                       : isAvailable
                         ? "cursor-pointer hover:scale-110"
                         : "cursor-not-allowed"

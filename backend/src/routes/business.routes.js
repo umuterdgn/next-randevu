@@ -385,11 +385,43 @@ router.get(
   })
 );
 
+// Helper: find a clean non-overlapping (x, y) position on the floor plan
+function findFreeTableSpot(existingTables = []) {
+  const occupied = existingTables
+    .filter((t) => typeof t.x === "number" && typeof t.y === "number")
+    .map((t) => ({ x: t.x, y: t.y }));
+
+  const candidates = [];
+  for (const y of [26, 46, 66, 84]) {
+    for (const x of [18, 39, 60, 81]) {
+      candidates.push({ x, y });
+    }
+  }
+  for (const y of [36, 56, 76]) {
+    for (const x of [28, 49, 70]) {
+      candidates.push({ x, y });
+    }
+  }
+
+  for (const c of candidates) {
+    const tooClose = occupied.some((o) => Math.hypot(o.x - c.x, o.y - c.y) < 12);
+    if (!tooClose) return c;
+  }
+
+  const idx = existingTables.length;
+  return {
+    x: Math.max(12, Math.min(88, 18 + (idx % 4) * 21)),
+    y: Math.max(20, Math.min(86, 26 + (Math.floor(idx / 4) % 4) * 19)),
+  };
+}
+
 router.put(
   "/floor-plan",
   asyncHandler(async (req, res) => {
     const { theme = "wood", elements = [], tablePositions = [] } = req.body || {};
-    const business = await Business.findOne({ business_id: req.business_id });
+    const business = await Business.findOne({ business_id: req.business_id })
+      .select("tables floor_plan")
+      .lean();
     if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
 
     const validTheme = ["wood", "marble", "terrace", "dark"].includes(theme) ? theme : "wood";
@@ -408,33 +440,47 @@ router.put(
         rotation: Number(el.rotation) || 0,
       }));
 
-    business.floor_plan = {
+    const nextFloorPlan = {
       theme: validTheme,
       elements: cleanElements,
     };
 
-    if (Array.isArray(tablePositions)) {
-      const posMap = new Map(tablePositions.map((p) => [String(p._id || p.id), p]));
-      for (const tbl of business.tables) {
-        const upd = posMap.get(String(tbl._id));
-        if (upd) {
-          if (upd.x !== undefined && upd.x !== null) tbl.x = Math.max(4, Math.min(96, Number(upd.x)));
-          if (upd.y !== undefined && upd.y !== null) tbl.y = Math.max(4, Math.min(96, Number(upd.y)));
-          if (upd.shape && ["round", "rect", "booth", "vip"].includes(upd.shape)) tbl.shape = upd.shape;
-          if (upd.rotation !== undefined) tbl.rotation = Number(upd.rotation) || 0;
-          if (upd.capacity !== undefined && upd.capacity !== null) tbl.capacity = Math.max(1, Number(upd.capacity) || 2);
-          if (upd.name !== undefined && String(upd.name).trim()) tbl.name = String(upd.name).trim();
-          if (upd.zone !== undefined && String(upd.zone).trim()) tbl.zone = String(upd.zone).trim();
-        }
-      }
-    }
+    const existingTables = Array.isArray(business.tables) ? business.tables : [];
+    const posMap = new Map(
+      (Array.isArray(tablePositions) ? tablePositions : []).map((p) => [String(p._id || p.id), p])
+    );
 
-    await business.save();
+    const updatedTables = existingTables.map((tbl) => {
+      const upd = posMap.get(String(tbl._id));
+      if (!upd) return tbl;
+      return {
+        ...tbl,
+        x: upd.x !== undefined && upd.x !== null ? Math.max(4, Math.min(96, Number(upd.x))) : tbl.x,
+        y: upd.y !== undefined && upd.y !== null ? Math.max(4, Math.min(96, Number(upd.y))) : tbl.y,
+        shape: upd.shape && ["round", "rect", "booth", "vip"].includes(upd.shape) ? upd.shape : tbl.shape,
+        rotation: upd.rotation !== undefined ? Number(upd.rotation) || 0 : tbl.rotation,
+        capacity:
+          upd.capacity !== undefined && upd.capacity !== null
+            ? Math.max(1, Number(upd.capacity) || 2)
+            : tbl.capacity,
+        name: upd.name !== undefined && String(upd.name).trim() ? String(upd.name).trim() : tbl.name,
+        zone: upd.zone !== undefined && String(upd.zone).trim() ? String(upd.zone).trim() : tbl.zone,
+      };
+    });
+
+    const updated = await Business.findOneAndUpdate(
+      { business_id: req.business_id },
+      { $set: { floor_plan: nextFloorPlan, tables: updatedTables } },
+      { new: true }
+    )
+      .select("tables floor_plan")
+      .lean();
+
     res.json({
       success: true,
       message: "Kroki ve masa dizilimi başarıyla kaydedildi!",
-      data: business.tables,
-      floor_plan: business.floor_plan,
+      data: updated?.tables || [],
+      floor_plan: updated?.floor_plan || nextFloorPlan,
     });
   })
 );
@@ -456,8 +502,10 @@ router.post(
     if (!name?.trim()) {
       return res.status(400).json({ success: false, message: "Masa / alan adı gereklidir." });
     }
-    const business = await Business.findOne({ business_id: req.business_id });
-    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+    const existing = await Business.findOne({ business_id: req.business_id })
+      .select("tables")
+      .lean();
+    if (!existing) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
 
     const cap = Math.max(1, Number(capacity) || 2);
     const validShape = ["round", "rect", "booth", "vip"].includes(shape)
@@ -468,57 +516,81 @@ router.post(
           ? "rect"
           : "round";
 
-    const idx = business.tables.length;
-    business.tables.push({
+    const autoSpot = findFreeTableSpot(existing.tables || []);
+    const newTable = {
       name: name.trim(),
       capacity: cap,
-      zone: zone.trim() || "Normal / İç Mekan",
+      zone: String(zone || "Normal / İç Mekan").trim() || "Normal / İç Mekan",
       features: Array.isArray(features) ? features : [],
       is_active: Boolean(is_active),
-      x: x !== undefined && x !== null ? Math.max(4, Math.min(96, Number(x))) : 18 + (idx % 4) * 21,
-      y: y !== undefined && y !== null ? Math.max(4, Math.min(96, Number(y))) : 28 + Math.floor(idx / 4) * 24,
+      x: x !== undefined && x !== null && !Number.isNaN(Number(x)) ? Math.max(4, Math.min(96, Number(x))) : autoSpot.x,
+      y: y !== undefined && y !== null && !Number.isNaN(Number(y)) ? Math.max(4, Math.min(96, Number(y))) : autoSpot.y,
       shape: validShape,
       rotation: Number(rotation) || 0,
+    };
+
+    const updated = await Business.findOneAndUpdate(
+      { business_id: req.business_id },
+      { $push: { tables: newTable } },
+      { new: true }
+    )
+      .select("tables")
+      .lean();
+
+    const tablesList = updated?.tables || [];
+    res.status(201).json({
+      success: true,
+      data: tablesList,
+      created: tablesList[tablesList.length - 1] || null,
     });
-    await business.save();
-    res.status(201).json({ success: true, data: business.tables });
   })
 );
 
 router.put(
   "/tables/:tableId",
   asyncHandler(async (req, res) => {
-    const business = await Business.findOne({ business_id: req.business_id });
-    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
-
-    const table = business.tables.id(req.params.tableId);
-    if (!table) return res.status(404).json({ success: false, message: "Masa bulunamadı." });
-
     const { name, capacity, zone, features, is_active, x, y, shape, rotation } = req.body || {};
-    if (name !== undefined && name.trim()) table.name = name.trim();
-    if (capacity !== undefined) table.capacity = Math.max(1, Number(capacity) || 2);
-    if (zone !== undefined) table.zone = zone.trim();
-    if (features !== undefined && Array.isArray(features)) table.features = features;
-    if (is_active !== undefined) table.is_active = Boolean(is_active);
-    if (x !== undefined && x !== null) table.x = Math.max(4, Math.min(96, Number(x)));
-    if (y !== undefined && y !== null) table.y = Math.max(4, Math.min(96, Number(y)));
-    if (shape && ["round", "rect", "booth", "vip"].includes(shape)) table.shape = shape;
-    if (rotation !== undefined) table.rotation = Number(rotation) || 0;
+    const setFields = {};
+    if (name !== undefined && String(name).trim()) setFields["tables.$.name"] = String(name).trim();
+    if (capacity !== undefined) setFields["tables.$.capacity"] = Math.max(1, Number(capacity) || 2);
+    if (zone !== undefined) setFields["tables.$.zone"] = String(zone).trim();
+    if (features !== undefined && Array.isArray(features)) setFields["tables.$.features"] = features;
+    if (is_active !== undefined) setFields["tables.$.is_active"] = Boolean(is_active);
+    if (x !== undefined && x !== null && !Number.isNaN(Number(x))) {
+      setFields["tables.$.x"] = Math.max(4, Math.min(96, Number(x)));
+    }
+    if (y !== undefined && y !== null && !Number.isNaN(Number(y))) {
+      setFields["tables.$.y"] = Math.max(4, Math.min(96, Number(y)));
+    }
+    if (shape && ["round", "rect", "booth", "vip"].includes(shape)) setFields["tables.$.shape"] = shape;
+    if (rotation !== undefined) setFields["tables.$.rotation"] = Number(rotation) || 0;
 
-    await business.save();
-    res.json({ success: true, data: business.tables });
+    const updated = await Business.findOneAndUpdate(
+      { business_id: req.business_id, "tables._id": req.params.tableId },
+      { $set: setFields },
+      { new: true }
+    )
+      .select("tables")
+      .lean();
+
+    if (!updated) return res.status(404).json({ success: false, message: "Masa bulunamadı." });
+    res.json({ success: true, data: updated.tables || [] });
   })
 );
 
 router.delete(
   "/tables/:tableId",
   asyncHandler(async (req, res) => {
-    const business = await Business.findOne({ business_id: req.business_id });
-    if (!business) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+    const updated = await Business.findOneAndUpdate(
+      { business_id: req.business_id },
+      { $pull: { tables: { _id: req.params.tableId } } },
+      { new: true }
+    )
+      .select("tables")
+      .lean();
 
-    business.tables.pull(req.params.tableId);
-    await business.save();
-    res.json({ success: true, data: business.tables });
+    if (!updated) return res.status(404).json({ success: false, message: "İşletme bulunamadı." });
+    res.json({ success: true, data: updated.tables || [] });
   })
 );
 
