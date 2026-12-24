@@ -86,6 +86,11 @@ export default function LoginPage() {
         }}
       >
         <div className="text-center mb-4">
+          <img
+            src="/logo.png"
+            alt="Tam Vaktinde"
+            className="mx-auto mb-3 h-20 w-20 rounded-2xl object-cover shadow-md border border-black/[0.06] dark:border-white/[0.1]"
+          />
           <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Hoş Geldiniz</h2>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Yönetim paneline erişmek için giriş yapın.</p>
         </div>

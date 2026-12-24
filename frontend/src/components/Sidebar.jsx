@@ -95,12 +95,22 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
     { to: "/owner/sales", label: "Satışlar", icon: DollarSign },
   ];
 
+  const businessType = businessData?.business_type || "appointment";
+
   const bizMenu = [
     { to: "/business", label: "Özet", icon: LayoutDashboard },
-    { to: "/business/services", label: "Hizmetler", icon: Briefcase },
+    ...(businessType !== "reservation"
+      ? [{ to: "/business/services", label: "Hizmetler", icon: Briefcase }]
+      : []),
     { to: "/business/customers", label: "Müşteriler", icon: Users },
-    { to: "/business/appointments", label: "Randevular", icon: CalendarDays },
-    { to: "/business/tables", label: "Masa & Alanlar", icon: UtensilsCrossed },
+    {
+      to: "/business/appointments",
+      label: businessType === "reservation" ? "Rezervasyonlar" : "Randevular",
+      icon: CalendarDays,
+    },
+    ...(businessType !== "appointment"
+      ? [{ to: "/business/tables", label: "Masa & Alanlar", icon: UtensilsCrossed }]
+      : []),
     { to: "/business/staff", label: "Personel Yönetimi", icon: Users, requiresFull: true },
     { to: "/business/branches", label: "Şubelerim", icon: Building2, requiresEnterprise: true },
     { to: "/business/finance", label: "Finans", icon: DollarSign },
@@ -133,10 +143,22 @@ export default function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobile
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
         `}
       >
-        <div className="mb-6 flex items-center justify-between">
-          <p className={`text-sm font-semibold text-slate-500 dark:text-slate-400 truncate whitespace-nowrap ${collapsed ? "md:hidden" : "block"}`}>
-            Menü
-          </p>
+        <div className="mb-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/logo.png"
+              alt="Tam Vaktinde"
+              className="h-9 w-9 shrink-0 rounded-xl object-cover border border-black/[0.06] dark:border-white/[0.1]"
+            />
+            <div className={`min-w-0 ${collapsed ? "md:hidden" : "block"}`}>
+              <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                Tam Vaktinde
+              </p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                Yönetim Paneli
+              </p>
+            </div>
+          </div>
           <button className="p-2 rounded-lg bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.14] md:hidden shrink-0" onClick={() => setMobileOpen(false)}>
             <X className="h-4 w-4" />
           </button>

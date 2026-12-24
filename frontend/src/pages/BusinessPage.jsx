@@ -348,6 +348,7 @@ export default function BusinessPage() {
       if (bData) {
         setSettings((prev) => ({
           ...prev,
+          business_type: bData.business_type || "appointment",
           name: bData.name || "",
           address: bData.address || "",
           theme_color: bData.theme_color || "#3B82F6",
@@ -1106,7 +1107,21 @@ export default function BusinessPage() {
         </div>
       )}
 
-      {activeTab === "services" && (
+      {activeTab === "services" && settings.business_type === "reservation" && (
+        <div className="card py-12 text-center space-y-3">
+          <p className="text-base font-bold text-slate-900 dark:text-white">
+            Bu işletme Rezervasyon (Masa &amp; Alan) modunda çalışmaktadır.
+          </p>
+          <p className="text-sm text-slate-500">
+            Hizmetler bölümü yalnızca Randevu veya Hibrit işletmeler için aktiftir.
+          </p>
+          <button type="button" onClick={() => navigate("/business/tables")} className="btn-primary text-sm">
+            Masa &amp; Alanlara Git
+          </button>
+        </div>
+      )}
+
+      {activeTab === "services" && settings.business_type !== "reservation" && (
         <div className="animate-in fade-in duration-300">
           <div className="card flex flex-col mb-6 relative">
             <h3 className="mb-4 font-semibold text-slate-700">
@@ -2380,7 +2395,22 @@ export default function BusinessPage() {
         </div>
       )}
 
-      {activeTab === "tables" && <TablesManager />}
+      {activeTab === "tables" && settings.business_type && settings.business_type !== "appointment" && (
+        <TablesManager />
+      )}
+      {activeTab === "tables" && (!settings.business_type || settings.business_type === "appointment") && (
+        <div className="card py-12 text-center space-y-3">
+          <p className="text-base font-bold text-slate-900 dark:text-white">
+            Bu işletme yalnızca Randevu modunda çalışmaktadır.
+          </p>
+          <p className="text-sm text-slate-500">
+            Masa &amp; Alan rezervasyon bölümü yalnızca Rezervasyon veya Hibrit işletmeler için aktiftir.
+          </p>
+          <button type="button" onClick={() => navigate("/business/appointments")} className="btn-primary text-sm">
+            Randevulara Git
+          </button>
+        </div>
+      )}
       {activeTab === "finance" && <FinanceComponent />}
       {activeTab === "cari" && <CariComponent />}
       {activeTab === "inventory" && <InventoryPage />}

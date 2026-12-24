@@ -78,16 +78,26 @@ export default function MobileTabBar({ user, businessData, logout }) {
     { to: "/business/quick-booking", label: "Hızlı Kayıt", icon: PlusCircle },
   ];
 
+  const businessType = businessData?.business_type || "appointment";
+
   const businessPrimaryTabs = [
     { to: "/business", label: "Özet", icon: LayoutDashboard },
-    { to: "/business/appointments", label: "Randevular", icon: CalendarDays },
+    {
+      to: "/business/appointments",
+      label: businessType === "reservation" ? "Rezervasyon" : "Randevular",
+      icon: CalendarDays,
+    },
     { to: "/business/customers", label: "Müşteriler", icon: Users },
     { to: "/business/finance", label: "Finans", icon: DollarSign },
   ];
 
   const businessMoreItems = [
-    { to: "/business/services", label: "Hizmetler", icon: Briefcase, color: "bg-[#007AFF]" },
-    { to: "/business/tables", label: "Masa & Alanlar", icon: UtensilsCrossed, color: "bg-[#FF6B00]" },
+    ...(businessType !== "reservation"
+      ? [{ to: "/business/services", label: "Hizmetler", icon: Briefcase, color: "bg-[#007AFF]" }]
+      : []),
+    ...(businessType !== "appointment"
+      ? [{ to: "/business/tables", label: "Masa & Alanlar", icon: UtensilsCrossed, color: "bg-[#FF6B00]" }]
+      : []),
     { to: "/business/cari", label: "Cari Hesaplar", icon: Wallet, color: "bg-[#34C759]" },
     { to: "/business/inventory", label: "Stok Yönetimi", icon: Package, color: "bg-[#FF9500]" },
     { to: "/business/campaigns", label: "AI Kampanyalar", icon: Megaphone, color: "bg-[#AF52DE]" },

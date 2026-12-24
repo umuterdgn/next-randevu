@@ -59,15 +59,17 @@ export default function PublicLayout({ children }) {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 gap-3">
           {/* Brand */}
           <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#007AFF] to-indigo-600 text-white shadow-sm transition-transform group-hover:scale-105">
-              <Calendar className="h-5 w-5" />
-            </div>
+            <img
+              src="/logo.png"
+              alt={t("brand")}
+              className="h-10 w-10 rounded-xl object-cover shadow-sm border border-black/[0.06] dark:border-white/[0.1] transition-transform group-hover:scale-105"
+            />
             <div className="leading-tight">
               <span className="block text-[17px] font-bold tracking-tight text-slate-900 dark:text-white">
                 {t("brand")}
               </span>
               <span className="block text-[10px] font-semibold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                AI SaaS
+                Randevu &amp; Rezervasyon
               </span>
             </div>
           </Link>
@@ -266,9 +268,11 @@ export default function PublicLayout({ children }) {
           <div className="grid gap-10 md:grid-cols-4">
             <div className="md:col-span-1">
               <Link to="/" className="flex items-center gap-2.5 mb-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#007AFF] to-indigo-600 text-white">
-                  <Calendar className="h-5 w-5" />
-                </div>
+                <img
+                  src="/logo.png"
+                  alt={t("brand")}
+                  className="h-10 w-10 rounded-xl object-cover shadow-sm border border-black/[0.06] dark:border-white/[0.1]"
+                />
                 <span className="text-lg font-bold text-slate-900 dark:text-white">
                   {t("brand")}
                 </span>

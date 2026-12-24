@@ -362,9 +362,11 @@ const BookingPage = () => {
             to="/"
             className="flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-indigo-600 dark:text-slate-200 dark:hover:text-indigo-400 transition-colors"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#007AFF] to-indigo-600 text-white">
-              <CalendarIcon className="h-4 w-4" />
-            </span>
+            <img
+              src="/logo.png"
+              alt="Tam Vaktinde"
+              className="h-8 w-8 rounded-lg object-cover border border-black/[0.06] dark:border-white/[0.1]"
+            />
             <span className="hidden sm:inline">Tam Vaktinde</span>
           </Link>
 
