@@ -3,6 +3,8 @@ import { useAuth } from "../context/AuthContext";
 import api from "../api/client";
 import { toast } from "react-hot-toast";
 import { Calendar, Clock, CheckCircle, LogOut, User } from "lucide-react";
+import PhoneCallLink from "../components/PhoneCallLink";
+import UpcomingReminderBar, { formatRemainingBadge } from "../components/UpcomingReminderBar";
 
 export default function StaffDashboard() {
   const { user, logout } = useAuth();
@@ -94,6 +96,12 @@ export default function StaffDashboard() {
 
       {/* Content */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-6">
+        {activeTab === "upcoming" && (
+          <UpcomingReminderBar
+            appointments={appointments}
+            onMarkArrived={(id) => handleStatusChange(id, "arrived")}
+          />
+        )}
         {/* Native iOS Segmented Control */}
         <div className="mb-5 grid grid-cols-2 rounded-[14px] bg-black/[0.07] p-1 md:inline-flex md:gap-1">
           <button
@@ -157,9 +165,34 @@ export default function StaffDashboard() {
                         })}
                       </span>
                     </div>
-                    <h3 className="text-lg font-medium text-slate-800 mb-1">
-                      {appointment.customer_id?.name || "Bilinmeyen Müşteri"}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <h3 className="text-lg font-semibold text-slate-800">
+                        {appointment.customer_id?.name || "Bilinmeyen Müşteri"}
+                      </h3>
+                      {activeTab === "upcoming" && (() => {
+                        const rem = formatRemainingBadge(appointment.starts_at, Date.now());
+                        if (!rem) return null;
+                        return (
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              rem.urgent
+                                ? "bg-rose-100 text-rose-700 animate-pulse"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            ⏳ {rem.text}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                    {(appointment.customer_phone || appointment.customer_id?.phone) && (
+                      <div className="mb-2">
+                        <PhoneCallLink
+                          phone={appointment.customer_phone || appointment.customer_id?.phone}
+                          size="xs"
+                        />
+                      </div>
+                    )}
                     <p className="text-slate-600 mb-2">
                       {appointment.service_id?.name || "Belirtilmemiş Hizmet"}
                     </p>

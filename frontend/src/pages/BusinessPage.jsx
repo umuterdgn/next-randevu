@@ -52,6 +52,8 @@ import FinanceComponent from "../components/FinanceComponent";
 import CariComponent from "../components/CariComponent";
 import TablesManager from "../components/TablesManager";
 import AnalyticsInsightsPanel from "../components/AnalyticsInsightsPanel";
+import PhoneCallLink from "../components/PhoneCallLink";
+import UpcomingReminderBar, { formatRemainingBadge } from "../components/UpcomingReminderBar";
 import Modal, { ConfirmModal } from "../components/Modal";
 import InventoryPage from "./InventoryPage";
 
@@ -937,14 +939,30 @@ export default function BusinessPage() {
     <AppLayout>
       <div className="mb-6 flex justify-between items-end">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800">
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-white">
             {user?.name || "İşletme"} Paneli
           </h2>
-          <p className="text-slate-500 text-sm">
+          <p className="text-slate-500 dark:text-slate-400 text-sm">
             Sisteminizi ve müşterilerinizi yönetin.
           </p>
         </div>
       </div>
+
+      {/* Canlı Yaklaşan Randevu / Rezervasyon Anımsatıcısı (Tüm Sekmelerde Aktif) */}
+      <UpcomingReminderBar
+        appointments={appointments}
+        businessName={settings?.name || user?.name || ""}
+        onOpenAppointments={() => navigate("/business/appointments")}
+        onMarkArrived={async (apptId) => {
+          try {
+            await api.patch(`/business/appointments/${apptId}/status`, { status: "arrived" });
+            toast.success("Müşteri geldi olarak işaretlendi!");
+            loadAppointments();
+          } catch {
+            toast.error("Durum güncellenemedi.");
+          }
+        }}
+      />
 
       {activeTab === "dashboard" && (
         <div className="animate-in fade-in duration-300">
@@ -1670,10 +1688,12 @@ export default function BusinessPage() {
                       {selectedCustomer.name.charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <h2 className="text-xl font-bold text-slate-800">
+                      <h2 className="text-xl font-bold text-slate-800 dark:text-white">
                         {selectedCustomer.name}
                       </h2>
-                      <p className="text-slate-500">{selectedCustomer.phone}</p>
+                      <div className="mt-1.5">
+                        <PhoneCallLink phone={selectedCustomer.phone} size="sm" />
+                      </div>
                     </div>
                   </div>
 
@@ -1894,13 +1914,13 @@ export default function BusinessPage() {
                             {c.name.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <p className="font-semibold text-slate-800">
+                            <p className="font-semibold text-slate-800 dark:text-white">
                               {c.name}
                             </p>
-                            <p className="text-xs text-slate-500 mb-1">
-                              {c.phone}
-                            </p>
-                            <div className="flex items-center gap-1 text-xs font-medium text-amber-600 bg-amber-50 inline-flex px-2 py-0.5 rounded-full">
+                            <div className="mt-1 mb-1.5">
+                              <PhoneCallLink phone={c.phone} size="xs" />
+                            </div>
+                            <div className="flex items-center gap-1 text-xs font-medium text-amber-600 bg-amber-50 dark:bg-amber-500/15 dark:text-amber-300 inline-flex px-2 py-0.5 rounded-full">
                               {c.loyalty_points || 0} {loyaltySettings.symbol}{" "}
                               Puan
                             </div>
@@ -2059,10 +2079,39 @@ export default function BusinessPage() {
                             </>
                           ) : (
                             <>
-                              <p className="font-bold text-slate-800 text-base">
-                                {a.customer_id?.name || "Bilinmeyen Müşteri"}
-                              </p>
-                              <p className="text-sm text-slate-500 mt-1 flex items-center gap-1.5 font-medium">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-bold text-slate-800 dark:text-white text-base">
+                                  {a.customer_id?.name || "Bilinmeyen Müşteri"}
+                                </p>
+                                {(() => {
+                                  const rem =
+                                    ["pending", "approved", "confirmed"].includes(a.status)
+                                      ? formatRemainingBadge(a.starts_at, Date.now())
+                                      : null;
+                                  if (!rem) return null;
+                                  return (
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                        rem.urgent
+                                          ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 animate-pulse"
+                                          : "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                                      }`}
+                                    >
+                                      ⏳ {rem.text}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                              {(a.customer_phone || a.customer_id?.phone) && (
+                                <div className="mt-1">
+                                  <PhoneCallLink
+                                    phone={a.customer_phone || a.customer_id?.phone}
+                                    size="xs"
+                                    whatsappMessage={`Merhaba ${a.customer_id?.name || ""}, ${new Date(a.starts_at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} saatindeki kaydınızla ilgili iletişime geçiyoruz.`}
+                                  />
+                                </div>
+                              )}
+                              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 flex flex-wrap items-center gap-1.5 font-medium">
                                 <Clock3 className="w-4 h-4 text-slate-400" />
                                 {new Date(a.starts_at).toLocaleString("tr-TR", {
                                   day: "2-digit",
@@ -2070,10 +2119,23 @@ export default function BusinessPage() {
                                   hour: "2-digit",
                                   minute: "2-digit",
                                 })}
-                                <span className="text-slate-300">|</span>
-                                <span className="text-indigo-600">
-                                  {a.service_id?.name}
-                                </span>
+                                {a.service_id?.name && (
+                                  <>
+                                    <span className="text-slate-300">|</span>
+                                    <span className="text-indigo-600 dark:text-indigo-400">
+                                      {a.service_id.name}
+                                    </span>
+                                  </>
+                                )}
+                                {a.table_name && (
+                                  <>
+                                    <span className="text-slate-300">|</span>
+                                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                      🍽️ {a.table_name}
+                                      {a.guest_count ? ` (${a.guest_count} Kişi)` : ""}
+                                    </span>
+                                  </>
+                                )}
                               </p>
                             </>
                           )}
